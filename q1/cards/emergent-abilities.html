@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>涌现能力（Emergent Abilities） · AI 学习站</title>
+<meta name="description" content="涌现能力指模型规模（参数、数据、算力）跨过某个阈值后，突然表现出小模型几乎没有的能力，例如多步算术、思维链推理、指令跟随。曲线看起来像「从随机到会」的相变。但「涌现」是否是真实…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/llm-engineering.html">大模型与工程</a> <span>/</span> <b>涌现能力（Emergent Abilities）</b></nav>
+<h1 class="card-title">涌现能力（Emergent Abilities）</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
+  <a class="count" href="#exam-qs">考过 <b>4</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=%E6%B6%8C%E7%8E%B0">涌现</a><a class="tag" href="../../search.html?q=%E8%A7%84%E6%A8%A1%E5%AE%9A%E5%BE%8B">规模定律</a><a class="tag" href="../../search.html?q=%E9%98%88%E5%80%BC">阈值</a><a class="tag" href="../../search.html?q=%E8%AF%84%E6%B5%8B%E6%8C%87%E6%A0%87">评测指标</a><a class="tag" href="../../search.html?q=%E9%9D%9E%E7%BA%BF%E6%80%A7">非线性</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>涌现能力指模型规模（参数、数据、算力）跨过某个阈值后，突然表现出小模型几乎没有的能力，例如多步算术、思维链推理、指令跟随。曲线看起来像「从随机到会」的相变。但「涌现」是否是真实的能力跃迁，还是指标选择造成的假象，仍有争议：用连续指标（如 token 级准确率）往往看不到同样的突变。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<p><img src="assets/emergent-abilities/fig1-emergent.svg" alt="涌现：指标随规模的非线性跃升" loading="lazy"></p>
+<p>读图要点：</p>
+<ul>
+<li>横轴是 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9386em;vertical-align:-0.2441em;"></span><span class="mop"><span class="mop">lo<span style="margin-right:0.0139em;">g</span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.207em;"><span style="top:-2.4559em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">10</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2441em;"><span></span></span></span></span></span></span></span></span></span> 参数量，纵轴是任务准确率；小模型接近随机，大模型在某阈值后快速上升。</li>
+<li>红色虚线标出「阈值附近」：曲线最陡的地方，就是所谓涌现点。</li>
+<li>曲线是 S 形，不是严格的阶跃；「突然」是相对于平缓的 scaling law 而言。</li>
+<li>如果换一个连续指标（如每个 token 的似然），曲线可能变得平滑，说明「涌现」部分取决于怎么测。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>规模决策</strong>：判断继续增大模型是否值得，哪些能力会「自动出现」。</li>
+<li><strong>评测设计</strong>：避免用单一离散指标误判能力。</li>
+<li><strong>能力预测</strong>：用 scaling law 外推 loss，但能力阈值更难预测。</li>
+<li><strong>不适用</strong>：把「涌现」当作玄学，忽视数据质量/训练策略；很多能力可以通过更好的数据/指令微调提前获得。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>视角</th>
+<th>主张</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>能力涌现</td>
+<td>规模跨阈值后能力质变</td>
+<td>某些 benchmark 准确率突然上升</td>
+</tr>
+<tr>
+<td>指标假象</td>
+<td>不连续指标造成突变</td>
+<td>换成连续指标后曲线平滑</td>
+</tr>
+<tr>
+<td>数据/训练</td>
+<td>能力来自数据覆盖与训练策略</td>
+<td>小模型+好数据也能学会</td>
+</tr>
+<tr>
+<td>组合性</td>
+<td>能力是子技能组合，阈值是组合效应</td>
+<td>任务分解后各子技能平滑提升</td>
+</tr>
+</tbody>
+</table></div>
+<p>「涌现」描述的是现象，不是机制；解释要落到数据、架构、优化上。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>Scaling law（示意）：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">L</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">∞</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.4543em;vertical-align:-0.95em;"></span><span class="minner"><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size3">(</span></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size3">)</span></span></span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:1.5043em;"><span style="top:-3.9029em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0037em;">α</span></span></span></span></span></span></span></span></span></span></span></span></div>
+<p>其中 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span></span> 是参数量，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">∞</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 是不可约损失，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span></span></span></span> 是幂指数。Loss 随规模平滑下降，但下游任务的离散指标可能在某个点才「过线」。</p>
+<p><strong>手算例子</strong>：某任务随机准确率 25%，模型在 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">9</span></span></span></span></span></span></span></span></span></span></span> 时 26%，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">11</span></span></span></span></span></span></span></span></span></span></span></span> 时 60%。</p>
+<ul>
+<li>从 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">9</span></span></span></span></span></span></span></span></span></span></span> 到 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">11</span></span></span></span></span></span></span></span></span></span></span></span> 参数增 100 倍，准确率从「接近随机」到「明显会做」。</li>
+<li>若画成 0/1 通过率，曲线在阈值附近几乎垂直；若画 token 级准确率，可能是平滑上升。</li>
+<li>两种画法描述同一模型，但「涌现」的观感不同。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>非线性</strong>：能力随规模不是线性增长，可能在阈值附近快速上升。</li>
+<li><strong>指标依赖</strong>：离散/连续指标会改变「是否涌现」的判断。</li>
+<li><strong>任务依赖</strong>：算术、推理、指令跟随的阈值不同，不能一概而论。</li>
+<li><strong>不可精确预测</strong>：scaling law 能预测 loss，但下游能力阈值难外推。</li>
+<li><strong>数据也重要</strong>：高质量数据、指令微调、CoT 能让能力更早出现。</li>
+<li><strong>可分解</strong>：很多「涌现」任务可以拆成子技能，子技能可能是平滑提升的。</li>
+<li><strong>评测污染会伪造涌现</strong>：测试题在训练语料里，规模越大记忆越好，曲线也会突变。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>涌现能力是模型自己发明的技能</td>
+<td>它是规模/数据/训练共同作用的结果</td>
+<td>能力来自训练，不是凭空出现</td>
+</tr>
+<tr>
+<td>参数越大一定涌现</td>
+<td>数据质量、训练策略、任务都影响</td>
+<td>规模是必要条件之一，不是充分条件</td>
+</tr>
+<tr>
+<td>涌现曲线一定是阶跃</td>
+<td>取决于指标，连续指标可能平滑</td>
+<td>离散指标容易看到突变</td>
+</tr>
+<tr>
+<td>涌现能力可以精确预测</td>
+<td>下游阈值难外推</td>
+<td>loss 可预测，能力阈值不确定</td>
+</tr>
+<tr>
+<td>只要模型大，所有任务都会突然变好</td>
+<td>不同任务阈值不同</td>
+<td>要分任务评估</td>
+</tr>
+<tr>
+<td>涌现意味着模型有通用推理</td>
+<td>可能只是模式匹配/记忆</td>
+<td>需要分布外测试验证</td>
+</tr>
+<tr>
+<td>评测分数突增一定是涌现</td>
+<td>可能是数据污染/指标问题</td>
+<td>要排除污染与指标假象</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>定义判断</strong>：问涌现指什么（规模跨阈值后突然出现的能力）。</li>
+<li><strong>指标影响</strong>：问为什么换指标后曲线变平滑。</li>
+<li><strong>scaling law</strong>：问 loss 与规模的关系。</li>
+<li><strong>评测污染</strong>：问分数突增可能是污染。</li>
+<li><strong>能力预测</strong>：问能否用小模型外推大模型能力。</li>
+<li><strong>任务分解</strong>：问涌现是否是子技能组合。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>为什么用离散指标容易看到「涌现」？</strong>
+离散指标（如精确匹配、全对通过率）在模型能力接近阈值时会从 0 快速跳到 1；连续指标（token 似然、编辑距离）会把同样的进步摊平。指标的分辨率决定了曲线的形状。</p>
+</li>
+<li>
+<p><strong>Schaeffer 等人的「涌现是海市蜃楼」说了什么？</strong>
+他们指出，很多所谓涌现是研究者选择了非线性/不连续的指标造成的；换成连续指标后，能力随规模平滑提升。结论不是「能力不存在」，而是「不要把指标突变当成能力相变」。</p>
+</li>
+<li>
+<p><strong>涌现和 scaling law 是什么关系？</strong>
+Scaling law 描述 loss 随规模的平滑幂律下降；涌现描述下游能力的非线性跃升。两者可以同时成立：loss 平滑，但某个任务的通过率在某个 loss 区间才过线。</p>
+</li>
+<li>
+<p><strong>为什么数据质量能让能力提前出现？</strong>
+能力需要数据覆盖相应的模式/技能。高质量、多样、有针对性的数据能让较小模型学到这些模式，降低「涌现」所需的参数量；指令微调/CoT 也是如此。</p>
+</li>
+<li>
+<p><strong>怎么判断一个「涌现」是真的？</strong>
+用多个指标（离散+连续）、分布外测试、控制污染、消融数据/训练策略；看能力是否可复现、是否随规模平滑变化、是否能分解成子技能。</p>
+</li>
+<li>
+<p><strong>涌现对模型选型有什么启示？</strong>
+不要假设「大模型自然什么都会」；要按任务评测，关注数据/训练策略，避免为未验证的能力付大模型成本。对小模型+好数据的能力上限保持开放。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>为什么同一个模型用不同指标画出的「涌现点」可能不同？</p>
+<details><summary>答案</summary><div class="details-body">离散指标在阈值附近从 0 跳到 1，连续指标把进步摊平，曲线形状不同。</div></details>
+</li>
+<li>
+<p>涌现能力和 scaling law 是一回事吗？</p>
+<details><summary>答案</summary><div class="details-body">不是；scaling law 描述 loss 平滑下降，涌现描述下游能力的非线性跃升。</div></details>
+</li>
+<li>
+<p>怎么排除「涌现」是评测污染造成的？</p>
+<details><summary>答案</summary><div class="details-body">用训练截止后的新题、私有测试集、n-gram 去重、分布外测试。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">4 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 19 日 第 13 题</span><span class="qr-type">单选</span><span class="qr-text">涌现指规模跨过阈值后突然出现小模型不具备的能力。</span></li><li class="qrow"><span class="qr-no">11 月 3 日 第 5 题</span><span class="qr-type">单选</span><span class="qr-text">涌现：模型规模过了某个临界点，才出现小模型基本没有的能力。</span></li><li class="qrow"><span class="qr-no">10 月 27 日 第 12 题</span><span class="qr-type">单选</span><span class="qr-text">规模跨阈值后突然出现小模型不具备的能力。</span></li><li class="qrow"><span class="qr-no">9 月 10 日 第 4 题</span><span class="qr-type">单选</span><span class="qr-text">规模跨临界点后突然出现小模型很弱的能力。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="zero-data-parallel.html"><small>大模型与工程 上一张</small>← ZeRO 与数据并行显存优化</a>
+  <a class="next" href="instruction-tuning.html"><small>大模型与工程 下一张</small>指令微调（SFT）与损失掩码 →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+
+
+</body>
+</html>

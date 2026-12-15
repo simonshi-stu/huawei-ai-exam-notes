@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>稀疏网格（Sparse Grids） · AI 学习站</title>
+<meta name="description" content="全张量积网格的节点数随维度指数增长（n^d），高维直接爆炸。稀疏网格（Smolyak 构造）只保留「总层级不超过某阈值」的低维张量积组合，节点数从指数增长降到多项式增长，在函数…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/numerical.html">数值计算</a> <span>/</span> <b>稀疏网格（Sparse Grids）</b></nav>
+<h1 class="card-title">稀疏网格（Sparse Grids）</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#06b6d4" href="../category/numerical.html">🔢 数值计算</a>
+  <a class="count" href="#exam-qs">考过 <b>4</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=%E7%A8%80%E7%96%8F%E7%BD%91%E6%A0%BC">稀疏网格</a><a class="tag" href="../../search.html?q=%E7%BB%B4%E6%95%B0%E7%81%BE%E9%9A%BE">维数灾难</a><a class="tag" href="../../search.html?q=Smolyak">Smolyak</a><a class="tag" href="../../search.html?q=%E9%AB%98%E7%BB%B4%E9%80%BC%E8%BF%91">高维逼近</a><a class="tag" href="../../search.html?q=%E5%BC%A0%E9%87%8F%E7%A7%AF">张量积</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>全张量积网格的节点数随维度指数增长（<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8491em;"></span><span class="mord"><span class="mord mathnormal">n</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">d</span></span></span></span></span></span></span></span></span></span></span>），高维直接爆炸。稀疏网格（Smolyak 构造）只保留「总层级不超过某阈值」的低维张量积组合，节点数从指数增长降到多项式增长，在函数足够光滑时仍能保持较好的逼近精度。它缓解而非彻底消除维数灾难，且依赖光滑性假设。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<p><img src="assets/sparse-grids/fig1-nodes.svg" alt="全网格与稀疏网格的节点数" loading="lazy"></p>
+<p>读图要点：</p>
+<ul>
+<li>红色全网格每维 5 个点，节点数 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8491em;"></span><span class="mord"><span class="mord">5</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">d</span></span></span></span></span></span></span></span></span></span></span>：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">5</span></span></span></span> 已 3125，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">8</span></span></span></span> 到 39 万。</li>
+<li>绿色稀疏网格（层级 3）节点数只随 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span> 多项式增长：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">5</span></span></span></span> 是 131，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">8</span></span></span></span> 是 577。</li>
+<li>差距随维度迅速拉开，这就是稀疏网格的价值。</li>
+<li>代价是：它只组合部分张量积子空间，逼近误差对函数光滑性更敏感；不光滑/有间断时优势下降。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>高维函数逼近/插值</strong>：维度 5~20 的工程模型。</li>
+<li><strong>不确定性量化</strong>：高维参数空间的积分/代理模型。</li>
+<li>** PDE 求解**：高维椭圆方程。</li>
+<li><strong>不适用</strong>：维度很低（全网格够用）、函数不光滑/有强间断、需要精确逐点插值。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方法</th>
+<th>节点增长</th>
+<th>精度</th>
+<th>适用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>全张量积</td>
+<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8491em;"></span><span class="mord"><span class="mord mathnormal">n</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">d</span></span></span></span></span></span></span></span></span></span></span> 指数</td>
+<td>高（光滑）</td>
+<td>低维</td>
+</tr>
+<tr>
+<td>稀疏网格</td>
+<td>多项式</td>
+<td>较高（光滑）</td>
+<td>中高维</td>
+</tr>
+<tr>
+<td>蒙特卡洛</td>
+<td>与 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span> 无关，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.138em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">O</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.888em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">1/2</span></span></span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span></td>
+<td>慢但稳</td>
+<td>高维/不光滑</td>
+</tr>
+<tr>
+<td>拟蒙特卡洛</td>
+<td>低差异序列</td>
+<td>较快</td>
+<td>中高维</td>
+</tr>
+</tbody>
+</table></div>
+<p>稀疏网格在「中高维 + 光滑」时比蒙特卡洛更高效；维数极高或不光滑时，蒙特卡洛更稳。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>Smolyak 组合：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">A</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">d</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.966em;vertical-align:-1.516em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.809em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">q</span><span class="mbin mtight">−</span><span class="mord mathnormal mtight">d</span><span class="mbin mtight">+</span><span class="mord mtight">1</span><span class="mrel mtight">≤</span><span class="mord mtight">∣</span><span class="mord mathnormal mtight">i</span><span class="mord mtight">∣</span><span class="mrel mtight">≤</span><span class="mord mathnormal mtight" style="margin-right:0.0359em;">q</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.516em;"><span></span></span></span></span></span><span class="mopen">(</span><span class="mord">−</span><span class="mord">1</span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.938em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">q</span><span class="mbin mtight">−</span><span class="mord mtight">∣</span><span class="mord mathnormal mtight">i</span><span class="mord mtight">∣</span></span></span></span></span></span></span></span></span><span class="mord"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size3">(</span></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord">∣</span><span class="mord mathnormal">i</span><span class="mord">∣</span></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.936em;"><span></span></span></span></span></span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size3">)</span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">U</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8747em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3173em;"><span style="top:-2.357em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⊗</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="minner">⋯</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⊗</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.1247em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">U</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8747em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3448em;"><span style="top:-2.3488em;margin-left:0em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">d</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1512em;"><span></span></span></span></span></span></span></span></span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span></span></div>
+<p>节点数（粗略）：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">sparse</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∼</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.4411em;vertical-align:-0.95em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">O</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size3">(</span></span><span class="mord"><span class="mord">2</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7144em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">q</span></span></span></span></span></span></span></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.4911em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord">1</span><span class="mclose">)!</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">q</span><span class="mbin mtight">−</span><span class="mord mtight">1</span></span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.936em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size3">)</span></span></span></span></span></span></span></div>
+<p><strong>手算例子</strong>：每维 5 点、维度 5。</p>
+<ul>
+<li>全网格 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord"><span class="mord">5</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">5</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">3125</span></span></span></span>。</li>
+<li>稀疏网格层级 3 约 131 个节点（按组合公式估算）。</li>
+<li>节点数约为全网格的 4.2%，但只保留特定层级的张量积组合。</li>
+<li>维度 8：全网格 390625，稀疏约 577，差 677 倍。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>组合低维张量积</strong>：不是所有维度的笛卡尔积，而是按总层级筛选。</li>
+<li><strong>节点数多项式增长</strong>：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0641em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">O</span><span class="mopen">(</span><span class="mord"><span class="mord">2</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6644em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">q</span></span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">q</span><span class="mbin mtight">−</span><span class="mord mtight">1</span></span></span></span></span></span></span></span></span><span class="mord">/</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1</span><span class="mclose">)!)</span></span></span></span>，远低于 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8491em;"></span><span class="mord"><span class="mord mathnormal">n</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">d</span></span></span></span></span></span></span></span></span></span></span>。</li>
+<li><strong>依赖光滑性</strong>：函数不够光滑时，稀疏网格的误差优势会下降。</li>
+<li><strong>层级参数 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span></span></span></span></strong>：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span></span></span></span> 越大精度越高、节点越多。</li>
+<li><strong>可自适应</strong>：根据局部误差加节点（adaptive sparse grids）。</li>
+<li><strong>不是万能</strong>：极高维/强间断时蒙特卡洛更合适。</li>
+<li><strong>实现复杂</strong>：需要层级基函数、组合系数、边界处理。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>稀疏网格只能处理一维/二维</td>
+<td>它正是为高维设计</td>
+<td>可用于中高维</td>
+</tr>
+<tr>
+<td>稀疏网格必须铺满全网格</td>
+<td>它只保留部分张量积组合</td>
+<td>节点远少于全网格</td>
+</tr>
+<tr>
+<td>稀疏网格能彻底消除维数灾难</td>
+<td>它只缓解，且依赖光滑性</td>
+<td>节点多项式增长，不是常数</td>
+</tr>
+<tr>
+<td>稀疏网格在所有函数上都优于全网格</td>
+<td>不光滑/间断时优势下降</td>
+<td>要看光滑性与维度</td>
+</tr>
+<tr>
+<td>稀疏网格是随机采样</td>
+<td>它是确定性组合构造</td>
+<td>Smolyak 组合</td>
+</tr>
+<tr>
+<td>层级越高节点越少</td>
+<td>层级越高节点越多、精度越高</td>
+<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span></span></span></span> 增大节点增加</td>
+</tr>
+<tr>
+<td>稀疏网格不需要基函数</td>
+<td>需要层级基/张量积基</td>
+<td>实现依赖基函数</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>概念判断</strong>：问稀疏网格是什么、为什么能缓解维数灾难。</li>
+<li><strong>节点数比较</strong>：给维度/每维点数，比较全网格与稀疏网格。</li>
+<li><strong>适用场景</strong>：中高维光滑函数。</li>
+<li><strong>与蒙特卡洛对比</strong>：问何时用哪种。</li>
+<li><strong>层级参数</strong>：问 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span></span></span></span> 对精度/节点数的影响。</li>
+<li><strong>自适应</strong>：问如何加节点。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>为什么全网格是指数增长？</strong>
+<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span> 维、每维 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">n</span></span></span></span> 个点，笛卡尔积有 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8491em;"></span><span class="mord"><span class="mord mathnormal">n</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">d</span></span></span></span></span></span></span></span></span></span></span> 个节点；<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">n</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord">5</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">d</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">10</span></span></span></span> 就是近千万，存储/计算都爆炸。这是「维数灾难」的典型表现。</p>
+</li>
+<li>
+<p><strong>Smolyak 构造的核心思想？</strong>
+把多维逼近写成不同层级一维算子的张量积的线性组合，只保留总层级 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">∣</span><span class="mord mathnormal">i</span><span class="mord">∣</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≤</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span></span></span></span> 的项。高阶项的组合系数有正负，能抵消部分误差，同时避免全组合的节点爆炸。</p>
+</li>
+<li>
+<p><strong>稀疏网格的误差阶是多少？</strong>
+对足够光滑的函数，稀疏网格可以达到与全网格相近的误差阶，但节点数少得多；误差常数依赖函数的高阶混合导数。函数不光滑时，收敛可能变慢。</p>
+</li>
+<li>
+<p><strong>自适应稀疏网格怎么做？</strong>
+从粗层级开始，估计每个基函数的误差贡献，优先细分误差大的区域/维度；用层级基函数的系数大小做指标。适合局部剧烈变化的函数。</p>
+</li>
+<li>
+<p><strong>稀疏网格和多项式混沌展开的关系？</strong>
+两者都用张量积/正交多项式基；稀疏网格用层级基/插值，多项式混沌用正交多项式投影。稀疏网格可看作「自适应的多项式逼近」，在不确定性量化里常一起用。</p>
+</li>
+<li>
+<p><strong>高维积分用稀疏网格还是蒙特卡洛？</strong>
+维度 5~15、函数光滑，稀疏网格/拟蒙特卡洛更高效；维度很高或函数不光滑，蒙特卡洛的 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.138em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">O</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.888em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">1/2</span></span></span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span> 更稳。实际常做混合/多层方法。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>每维 4 点、维度 6，全网格多少节点？稀疏网格大致什么量级？</p>
+<details><summary>答案</summary><div class="details-body">全网格 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord"><span class="mord">4</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">6</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">4096</span></span></span></span>；稀疏网格层级 3 约几百个节点，远少于 4096。</div></details>
+</li>
+<li>
+<p>稀疏网格为什么不适用于强间断函数？</p>
+<details><summary>答案</summary><div class="details-body">它依赖高阶混合导数的光滑性，间断处误差收敛慢，优势消失。</div></details>
+</li>
+<li>
+<p>稀疏网格和蒙特卡洛怎么选？</p>
+<details><summary>答案</summary><div class="details-body">中高维光滑用稀疏网格；极高维/不光滑用蒙特卡洛。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">4 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 10 日 第 4 题</span><span class="qr-type">单选</span><span class="qr-text">稀疏网格只取部分低维张量积子空间的组合，节点远少于全网格，逼近精度仍可接受。</span></li><li class="qrow"><span class="qr-no">11 月 3 日 第 1 题</span><span class="qr-type">单选</span><span class="qr-text">稀疏网格用 Smolyak 组合替代完整张量积，节点数增长慢得多，精度损失却很小。</span></li><li class="qrow"><span class="qr-no">10 月 27 日 第 2 题</span><span class="qr-type">单选</span><span class="qr-text">稀疏网格只组合若干低维张量积子空间，节点数大减而精度损失不大。</span></li><li class="qrow"><span class="qr-no">9 月 18 日 第 6 题</span><span class="qr-type">单选</span><span class="qr-text">稀疏网格组合低维张量积，节点更少。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="newton-method.html"><small>数值计算 上一张</small>← 牛顿迭代法</a>
+  <a class="next" href="floating-point.html"><small>数值计算 下一张</small>IEEE 浮点数：表示、精度与运算 →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+
+
+</body>
+</html>

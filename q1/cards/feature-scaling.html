@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>特征缩放：标准化与归一化 · AI 学习站</title>
+<meta name="description" content="特征缩放到同一量级：标准化 z=(x-\mu)/\sigma 变成均值 0、方差 1；Min-Max 把值压到 [0,1]；Robust 用中位数/IQR 抗异常值。它让梯度下…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/classic-ml.html">经典机器学习</a> <span>/</span> <b>特征缩放：标准化与归一化</b></nav>
+<h1 class="card-title">特征缩放：标准化与归一化</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#22c55e" href="../category/classic-ml.html">🌳 经典机器学习</a>
+  <a class="count" href="#exam-qs">考过 <b>3</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=%E7%89%B9%E5%BE%81%E7%BC%A9%E6%94%BE">特征缩放</a><a class="tag" href="../../search.html?q=%E6%A0%87%E5%87%86%E5%8C%96">标准化</a><a class="tag" href="../../search.html?q=%E5%BD%92%E4%B8%80%E5%8C%96">归一化</a><a class="tag" href="../../search.html?q=z-score">z-score</a><a class="tag" href="../../search.html?q=Min-Max">Min-Max</a><a class="tag" href="../../search.html?q=%E6%A2%AF%E5%BA%A6%E4%B8%8B%E9%99%8D">梯度下降</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>特征缩放到同一量级：标准化 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord mathnormal">x</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">μ</span><span class="mclose">)</span><span class="mord">/</span><span class="mord mathnormal" style="margin-right:0.0359em;">σ</span></span></span></span> 变成均值 0、方差 1；Min-Max 把值压到 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">1</span><span class="mclose">]</span></span></span></span>；Robust 用中位数/IQR 抗异常值。它让梯度下降条件数更好、收敛更快，避免大量纲特征主导距离/正则，提升数值稳定性；但它不改变分布形状，树模型通常不需要。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<p><img src="assets/feature-scaling/fig1-scaling.svg" alt="标准化前后的分布" loading="lazy"></p>
+<p>读图要点：</p>
+<ul>
+<li>上图是原始特征：均值 100、标准差 20，数值范围大。</li>
+<li>下图是标准化后：均值 0、标准差 1，形状不变，只是平移缩放。</li>
+<li>标准化不改变分布形状（偏度/峰度不变），只改位置和尺度。</li>
+<li>对梯度下降，标准化让不同方向曲率更接近，收敛更快。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>梯度下降/神经网络</strong>：特征量纲差异大时，损失曲面被拉长，收敛慢。</li>
+<li><strong>距离度量</strong>：KNN、K-Means、SVM 对量纲敏感，必须缩放。</li>
+<li><strong>正则化</strong>：L1/L2 对权重大小敏感，缩放后正则更公平。</li>
+<li><strong>数值稳定</strong>：大数值容易溢出/精度损失。</li>
+<li><strong>不适用</strong>：树模型（分裂只看阈值顺序）、某些尺度本身有意义的特征。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方法</th>
+<th>公式</th>
+<th>对异常值</th>
+<th>输出范围</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>标准化 z-score</td>
+<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord mathnormal">x</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">μ</span><span class="mclose">)</span><span class="mord">/</span><span class="mord mathnormal" style="margin-right:0.0359em;">σ</span></span></span></span></td>
+<td>敏感</td>
+<td>无界</td>
+</tr>
+<tr>
+<td>Min-Max</td>
+<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord mathnormal">x</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop">min</span><span class="mclose">)</span><span class="mord">/</span><span class="mopen">(</span><span class="mop">max</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">−</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">min</span><span class="mclose">)</span></span></span></span></td>
+<td>很敏感</td>
+<td>[0,1]</td>
+</tr>
+<tr>
+<td>Robust</td>
+<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord mathnormal">x</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord text"><span class="mord">median</span></span><span class="mclose">)</span><span class="mord">/</span><span class="mord text"><span class="mord">IQR</span></span></span></span></span></td>
+<td>稳健</td>
+<td>无界</td>
+</tr>
+<tr>
+<td>小数定标</td>
+<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0991em;vertical-align:-0.25em;"></span><span class="mord mathnormal">x</span><span class="mord">/1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span></span></span></span></span></span></span></span></span></span></span></td>
+<td>中</td>
+<td>缩小</td>
+</tr>
+</tbody>
+</table></div>
+<p>有异常值用 Robust；需要固定范围用 Min-Max；大多数模型用标准化。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>标准化：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.9463em;vertical-align:-0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.2603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">σ</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal">μ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></div>
+<p>Min-Max：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8019em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8019em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">′</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.0963em;vertical-align:-0.836em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.2603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mtight">m</span><span class="mtight">a</span><span class="mtight">x</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3175em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mtight">m</span><span class="mtight">i</span><span class="mtight">n</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3175em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mtight">m</span><span class="mtight">i</span><span class="mtight">n</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.836em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></div>
+<p><strong>手算例子</strong>：特征值 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">10</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">20</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">30</span><span class="mclose">]</span></span></span></span>。</p>
+<ul>
+<li>均值 20，标准差 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.24em;vertical-align:-0.305em;"></span><span class="mord sqrt"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.935em;"><span class="svg-align" style="top:-3.2em;"><span class="pstrut" style="height:3.2em;"></span><span class="mord" style="padding-left:1em;"><span class="mopen">((</span><span class="mord">100</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord">0</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord">100</span><span class="mclose">)</span><span class="mord">/3</span><span class="mclose">)</span></span></span><span style="top:-2.895em;"><span class="pstrut" style="height:3.2em;"></span><span class="hide-tail" style="min-width:1.02em;height:1.28em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="1.28em" viewBox="0 0 400000 1296" preserveAspectRatio="xMinYMin slice"><path d="M263,681c0.7,0,18,39.7,52,119
+c34,79.3,68.167,158.7,102.5,238c34.3,79.3,51.8,119.3,52.5,120
+c340,-704.7,510.7,-1060.3,512,-1067
+l0 -0
+c4.7,-7.3,11,-11,19,-11
+H40000v40H1012.3
+s-271.3,567,-271.3,567c-38.7,80.7,-84,175,-136,283c-52,108,-89.167,185.3,-111.5,232
+c-22.3,46.7,-33.8,70.3,-34.5,71c-4.7,4.7,-12.3,7,-23,7s-12,-1,-12,-1
+s-109,-253,-109,-253c-72.7,-168,-109.3,-252,-110,-252c-10.7,8,-22,16.7,-34,26
+c-22,17.3,-33.3,26,-34,26s-26,-26,-26,-26s76,-59,76,-59s76,-60,76,-60z
+M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.305em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.04em;vertical-align:-0.1328em;"></span><span class="mord sqrt"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.9072em;"><span class="svg-align" style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord" style="padding-left:0.833em;"><span class="mord">66.67</span></span></span><span style="top:-2.8672em;"><span class="pstrut" style="height:3em;"></span><span class="hide-tail" style="min-width:0.853em;height:1.08em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="1.08em" viewBox="0 0 400000 1080" preserveAspectRatio="xMinYMin slice"><path d="M95,702
+c-2.7,0,-7.17,-2.7,-13.5,-8c-5.8,-5.3,-9.5,-10,-9.5,-14
+c0,-2,0.3,-3.3,1,-4c1.3,-2.7,23.83,-20.7,67.5,-54
+c44.2,-33.3,65.8,-50.3,66.5,-51c1.3,-1.3,3,-2,5,-2c4.7,0,8.7,3.3,12,10
+s173,378,173,378c0.7,0,35.3,-71,104,-213c68.7,-142,137.5,-285,206.5,-429
+c69,-144,104.5,-217.7,106.5,-221
+l0 -0
+c5.3,-9.3,12,-14,20,-14
+H400000v40H845.2724
+s-225.272,467,-225.272,467s-235,486,-235,486c-2.7,4.7,-9,7,-19,7
+c-6,0,-10,-1,-12,-3s-194,-422,-194,-422s-65,47,-65,47z
+M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1328em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">8.165</span></span></span></span>。</li>
+<li>标准化：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">−</span><span class="mord">1.225</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">1.225</span><span class="mclose">]</span></span></span></span>。</li>
+<li>Min-Max：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0.5</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">1</span><span class="mclose">]</span></span></span></span>。</li>
+<li>若加一个异常值 1000，Min-Max 会把其他值压到接近 0；标准化也被拉偏，Robust 更稳。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>标准化不改变形状</strong>：只平移/缩放，偏度/峰度不变。</li>
+<li><strong>对异常值敏感</strong>：均值/标准差、min/max 都会被极端值影响。</li>
+<li><strong>树模型不需要</strong>：分裂基于阈值顺序，单调缩放不影响。</li>
+<li><strong>距离模型必须</strong>：KNN/K-Means/SVM 对量纲敏感。</li>
+<li><strong>训练/推理一致</strong>：用训练集统计量，推理时复用，不能各自算。</li>
+<li><strong>正则化更公平</strong>：缩放后 L1/L2 对不同特征的惩罚可比。</li>
+<li><strong>不保证更好</strong>：如果特征尺度本身有意义（如金额），缩放可能损失解释性。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>缩放会改变特征分布形状</td>
+<td>只改变位置/尺度</td>
+<td>形状不变</td>
+</tr>
+<tr>
+<td>所有模型都必须缩放</td>
+<td>树模型不需要</td>
+<td>按模型选择</td>
+</tr>
+<tr>
+<td>标准化后一定是正态分布</td>
+<td>只是均值 0 方差 1</td>
+<td>形状不变</td>
+</tr>
+<tr>
+<td>可以用测试集统计量做标准化</td>
+<td>会造成信息泄漏</td>
+<td>用训练集统计量</td>
+</tr>
+<tr>
+<td>Min-Max 对异常值稳健</td>
+<td>极值直接决定范围</td>
+<td>Robust 更稳</td>
+</tr>
+<tr>
+<td>缩放能增加特征信息</td>
+<td>它只是变换尺度</td>
+<td>不增加信息</td>
+</tr>
+<tr>
+<td>缩放后模型一定更准</td>
+<td>取决于模型/数据</td>
+<td>主要改善优化/距离</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>目的判断</strong>：问为什么缩放（收敛/量纲/稳定）。</li>
+<li><strong>方法选择</strong>：异常值用 Robust，固定范围用 Min-Max。</li>
+<li><strong>手算 z-score/Min-Max</strong>。</li>
+<li><strong>数据泄漏</strong>：问用哪部分数据算均值/方差。</li>
+<li><strong>树模型</strong>：问是否需要缩放。</li>
+<li><strong>推理一致性</strong>：问训练/推理统计量。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>为什么缩放能加速梯度下降？</strong>
+未缩放时不同特征量纲差异大，损失曲面是狭长椭圆，梯度在陡方向震荡、平方向慢；缩放后曲率更接近，条件数变小，可以用更大学习率、收敛更快。</p>
+</li>
+<li>
+<p><strong>标准化和归一化有什么区别？</strong>
+标准化（z-score）减均值除标准差，输出无界；归一化（Min-Max）压到 [0,1]。中文里「归一化」有时泛指两者，考试要看公式。</p>
+</li>
+<li>
+<p><strong>为什么不能直接用全量数据算统计量？</strong>
+测试集信息会泄漏到训练；正确做法是在训练集上 fit，再 transform 验证/测试集。交叉验证时每折单独 fit。</p>
+</li>
+<li>
+<p><strong>树模型为什么不需要缩放？</strong>
+决策树只比较特征阈值的大小顺序，单调变换不改变分裂点；随机森林/GBDT 同理。但正则化/距离-based 的树变体可能例外。</p>
+</li>
+<li>
+<p><strong>Robust 缩放怎么算？</strong>
+用中位数代替均值、IQR 代替标准差：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord mathnormal">x</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathrm">median</span></span><span class="mclose">)</span><span class="mord">/</span><span class="mord"><span class="mord mathrm">IQR</span></span></span></span></span>。IQR 只看中间 50%，不被极端值拉偏。</p>
+</li>
+<li>
+<p><strong>深度学习里还有哪些归一化？</strong>
+BatchNorm（跨样本）、LayerNorm（单样本特征）、RMSNorm、GroupNorm；它们归一化激活而不是输入特征，目的类似稳定训练。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>特征 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">2</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">4</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">6</span><span class="mclose">]</span></span></span></span> 的 z-score 是多少？</p>
+<details><summary>答案</summary><div class="details-body">均值 4，标准差 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.24em;vertical-align:-0.305em;"></span><span class="mord sqrt"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.935em;"><span class="svg-align" style="top:-3.2em;"><span class="pstrut" style="height:3.2em;"></span><span class="mord" style="padding-left:1em;"><span class="mord">8/3</span></span></span><span style="top:-2.895em;"><span class="pstrut" style="height:3.2em;"></span><span class="hide-tail" style="min-width:1.02em;height:1.28em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="1.28em" viewBox="0 0 400000 1296" preserveAspectRatio="xMinYMin slice"><path d="M263,681c0.7,0,18,39.7,52,119
+c34,79.3,68.167,158.7,102.5,238c34.3,79.3,51.8,119.3,52.5,120
+c340,-704.7,510.7,-1060.3,512,-1067
+l0 -0
+c4.7,-7.3,11,-11,19,-11
+H40000v40H1012.3
+s-271.3,567,-271.3,567c-38.7,80.7,-84,175,-136,283c-52,108,-89.167,185.3,-111.5,232
+c-22.3,46.7,-33.8,70.3,-34.5,71c-4.7,4.7,-12.3,7,-23,7s-12,-1,-12,-1
+s-109,-253,-109,-253c-72.7,-168,-109.3,-252,-110,-252c-10.7,8,-22,16.7,-34,26
+c-22,17.3,-33.3,26,-34,26s-26,-26,-26,-26s76,-59,76,-59s76,-60,76,-60z
+M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.305em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1.633</span></span></span></span>，z=<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">−</span><span class="mord">1.225</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">1.225</span><span class="mclose">]</span></span></span></span>。</div></details>
+</li>
+<li>
+<p>为什么测试集要用训练集的均值和标准差？</p>
+<details><summary>答案</summary><div class="details-body">避免测试信息泄漏，保证训练/推理一致。</div></details>
+</li>
+<li>
+<p>树模型需要标准化吗？</p>
+<details><summary>答案</summary><div class="details-body">通常不需要，分裂只看阈值顺序。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">3 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">10 月 28 日 第 17 题</span><span class="qr-type">多选</span><span class="qr-text">缩放加速收敛、防止大量纲特征主导、提升数值稳定；它不改变分布形状。</span></li><li class="qrow"><span class="qr-no">10 月 13 日 第 6 题</span><span class="qr-type">单选</span><span class="qr-text">标准化的作用是把各特征拉到可比的数值范围。</span></li><li class="qrow"><span class="qr-no">9 月 4 日 第 18 题</span><span class="qr-type">多选</span><span class="qr-text">归一化、对数、One-Hot、标准化都是预处理/变换。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="gmm-em.html"><small>经典机器学习 上一张</small>← 高斯混合模型与 EM 算法</a>
+  <a class="next" href="feature-encoding.html"><small>经典机器学习 下一张</small>类别特征编码 →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+
+
+</body>
+</html>

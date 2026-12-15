@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>学习率调度：Warmup、余弦与阶梯衰减 · AI 学习站</title>
+<meta name="description" content="学习率决定每步走多远：太大会震荡/发散，太小收敛慢。实践常用「warmup + 衰减」：先用小学习率热身，避免初期大步长破坏参数；再按余弦/阶梯/指数衰减到接近 0，让后期精细…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/optimization.html">优化方法</a> <span>/</span> <b>学习率调度：Warmup、余弦与阶梯衰减</b></nav>
+<h1 class="card-title">学习率调度：Warmup、余弦与阶梯衰减</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#f59e0b" href="../category/optimization.html">⛰️ 优化方法</a>
+  <a class="count" href="#exam-qs">考过 <b>3</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=%E5%AD%A6%E4%B9%A0%E7%8E%87">学习率</a><a class="tag" href="../../search.html?q=warmup">warmup</a><a class="tag" href="../../search.html?q=%E4%BD%99%E5%BC%A6%E9%80%80%E7%81%AB">余弦退火</a><a class="tag" href="../../search.html?q=%E9%98%B6%E6%A2%AF%E8%A1%B0%E5%87%8F">阶梯衰减</a><a class="tag" href="../../search.html?q=%E7%BA%BF%E6%80%A7%E7%BC%A9%E6%94%BE">线性缩放</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>学习率决定每步走多远：太大会震荡/发散，太小收敛慢。实践常用「warmup + 衰减」：先用小学习率热身，避免初期大步长破坏参数；再按余弦/阶梯/指数衰减到接近 0，让后期精细收敛。大 batch 常配线性缩放（学习率随 batch 增大），但要根据任务验证。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<p><img src="assets/learning-rate-schedules/fig1-schedules.svg" alt="Warmup + 余弦/阶梯衰减" loading="lazy"></p>
+<p>读图要点：</p>
+<ul>
+<li>前 100 步是 warmup：学习率从 0 线性升到峰值 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">3</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">4</span></span></span></span></span></span></span></span></span></span></span></span>，避免初期梯度噪声大时一步走太远。</li>
+<li>蓝色余弦曲线平滑下降到接近 0，后期步长越来越小，适合精细收敛。</li>
+<li>红色阶梯在 500、800 步处突然降档，简单但可能带来损失跳变。</li>
+<li>两条曲线的面积不同：余弦在中期保持较高学习率，阶梯更早降低；哪种更好取决于任务和数据。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>深层网络/大模型训练</strong>：初期不稳定，warmup 防止发散。</li>
+<li><strong>大 batch 训练</strong>：batch 变大，梯度噪声变小，可以用更大学习率；常用线性/平方根缩放。</li>
+<li><strong>微调</strong>：小学习率 + 短 warmup，避免破坏预训练权重。</li>
+<li><strong>不适用</strong>：凸问题/小模型可以用固定学习率或简单衰减；调度不是万能的，数据/架构问题要先解决。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>初期</th>
+<th>后期</th>
+<th>问题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>固定大学习率</td>
+<td>快</td>
+<td>在最优点附近震荡</td>
+<td>难精细收敛</td>
+</tr>
+<tr>
+<td>固定小学习率</td>
+<td>慢</td>
+<td>稳定</td>
+<td>训练时间长，可能欠拟合</td>
+</tr>
+<tr>
+<td>Warmup + 衰减</td>
+<td>稳定起步</td>
+<td>精细收敛</td>
+<td>多两个超参</td>
+</tr>
+<tr>
+<td>余弦退火</td>
+<td>平滑</td>
+<td>接近 0</td>
+<td>周期设置要合理</td>
+</tr>
+<tr>
+<td>阶梯衰减</td>
+<td>分段</td>
+<td>突然下降</td>
+<td>可能跳变</td>
+</tr>
+</tbody>
+</table></div>
+<p>固定学习率无法同时满足「初期稳」和「后期细」，调度是两者折中。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>Warmup + 余弦：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">η</span><span class="mopen">(</span><span class="mord mathnormal">t</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6389em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">η</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mtight">m</span><span class="mtight">a</span><span class="mtight">x</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.4em;vertical-align:-0.95em;"></span><span class="mop">min</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size3">(</span></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.2921em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.836em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">1</span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size3">)</span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.4em;vertical-align:-0.95em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">2</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size3">(</span></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mop">cos</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.427em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="mopen">(</span><span class="mord mathnormal">t</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.836em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size3">)</span></span></span></span></span></span></span></div>
+<p>阶梯衰减：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">η</span><span class="mopen">(</span><span class="mord mathnormal">t</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6389em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">η</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.1324em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0556em;">γ</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.938em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">⌊</span><span class="mord mathnormal mtight">t</span><span class="mord mtight">/</span><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1645em;"><span style="top:-2.357em;margin-left:-0.1389em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">s</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span><span class="mclose mtight">⌋</span></span></span></span></span></span></span></span></span></span></span></span></span></div>
+<p><strong>手算例子</strong>：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">η</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mop mtight"><span class="mtight">m</span><span class="mtight">a</span><span class="mtight">x</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">3</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">4</span></span></span></span></span></span></span></span></span></span></span></span>，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">100</span></span></span></span>，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1000</span></span></span></span>，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">500</span></span></span></span>。</p>
+<ul>
+<li>比例 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">t</span><span class="mord">/</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">&gt;</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span>，warmup 因子为 1。</li>
+<li>余弦项：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.1901em;vertical-align:-0.345em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8451em;"><span style="top:-2.655em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">2</span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.394em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">1</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.345em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mopen">(</span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop">cos</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">400/900</span><span class="mclose">))</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.1901em;vertical-align:-0.345em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8451em;"><span style="top:-2.655em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">2</span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.394em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">1</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.345em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mopen">(</span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop">cos</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">1.396</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.587</span></span></span></span>。</li>
+<li>学习率 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.3669em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">3</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8974em;vertical-align:-0.0833em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">4</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.587</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">1.76</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">4</span></span></span></span></span></span></span></span></span></span></span></span>。</li>
+<li>若阶梯在 500 步降为 0.3 倍，则是 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">9</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">5</span></span></span></span></span></span></span></span></span></span></span></span>，比余弦更低。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>warmup 保护初期</strong>：参数离初始化/预训练权重近时，大梯度容易破坏表示。</li>
+<li><strong>余弦平滑</strong>：学习率连续下降，损失曲线通常更平滑。</li>
+<li><strong>阶梯简单</strong>：按里程碑降档，易实现，但降档点可能带来跳变。</li>
+<li><strong>线性缩放</strong>：batch 增大 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span></span></span></span> 倍，学习率也乘 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span></span></span></span>（在一定范围内），并相应调整 warmup。</li>
+<li><strong>平方根缩放</strong>：大 batch 下更保守的缩放，常用于超大批量训练。</li>
+<li><strong>调度与优化器耦合</strong>：Adam 的自适应步长会改变有效学习率，warmup 对 Adam 尤其重要。</li>
+<li><strong>最后学习率不一定要到 0</strong>：太小会让后期几乎不更新；常降到峰值的 1%~10%。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>学习率越大收敛越快</td>
+<td>超过曲率允许范围会震荡/发散</td>
+<td>学习率要与模型/数据/batch 匹配</td>
+</tr>
+<tr>
+<td>固定学习率能适配所有阶段</td>
+<td>初期要稳、后期要细</td>
+<td>通常需要 warmup + 衰减</td>
+</tr>
+<tr>
+<td>warmup 会让训练变慢所以能省则省</td>
+<td>它能防止初期发散，省掉可能训崩</td>
+<td>大模型训练通常保留 warmup</td>
+</tr>
+<tr>
+<td>batch 翻倍学习率一定翻倍</td>
+<td>线性缩放是经验规则，有适用边界</td>
+<td>要验证，常配 warmup/平方根缩放</td>
+</tr>
+<tr>
+<td>余弦退火一定比阶梯好</td>
+<td>取决于任务和数据</td>
+<td>两者都是常用调度，没有绝对优劣</td>
+</tr>
+<tr>
+<td>学习率降到 0 最好</td>
+<td>后期几乎不更新，可能欠拟合</td>
+<td>常保留一个小学习率</td>
+</tr>
+<tr>
+<td>学习率只影响速度不影响结果</td>
+<td>它影响收敛到的解和泛化</td>
+<td>学习率是重要超参</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>现象判断</strong>：给 loss 震荡/发散/下降慢，问学习率太大还是太小。</li>
+<li><strong>调度选择</strong>：问 warmup、余弦、阶梯的适用场景。</li>
+<li><strong>手算</strong>：给公式和步数，算当前学习率。</li>
+<li><strong>大 batch</strong>：问线性缩放规则与 warmup 调整。</li>
+<li><strong>微调</strong>：问为什么用小学习率 + 短 warmup。</li>
+<li><strong>与优化器</strong>：问 Adam 为什么也需要 warmup。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>为什么大模型需要 warmup？</strong>
+初期参数接近预训练权重，Adam 的二阶矩估计还没稳定，梯度可能很大；直接用峰值学习率会让参数一步走太远，破坏预训练表示。warmup 给优化器时间估计统计量，也让训练平稳起步。</p>
+</li>
+<li>
+<p><strong>线性缩放规则为什么成立？</strong>
+大 batch 的梯度是更多样本的平均，方差更小、噪声更低，可以用更大步长而不至于被噪声带偏。经验上学习率与 batch 成正比（在一定范围内），但超大 batch 后收益递减，需要平方根缩放或 LARS/LAMB。</p>
+</li>
+<li>
+<p><strong>余弦退火和重启（SGDR）是什么？</strong>
+余弦退火让学习率按余弦曲线降到低点；SGDR 在低点后突然重启到高学习率，形成周期，帮助跳出局部最优。重启周期可以逐次变长。</p>
+</li>
+<li>
+<p><strong>warmup 太长会怎样？</strong>
+前期学习率一直很小，训练变慢；如果总步数有限，可能还没到峰值就结束，模型欠拟合。warmup 长度通常占总步数的 1%~10%，按模型/数据调。</p>
+</li>
+<li>
+<p><strong>学习率和 batch 大小怎么联合调？</strong>
+先定 batch（受显存限制），再按线性/平方根规则估学习率，然后用短跑验证 loss 曲线；太大则震荡/发散，太小则下降慢。warmup、梯度裁剪、权重衰减要一起看。</p>
+</li>
+<li>
+<p><strong>调度器状态需要保存吗？</strong>
+需要，尤其是断点续训：保存 optimizer state 和 scheduler 的 step/epoch，否则恢复后学习率会跳变。余弦/阶梯都依赖当前步数。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>峰值学习率 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">3</span></span></span></span></span></span></span></span></span></span></span></span>，warmup 100 步，第 50 步学习率是多少？</p>
+<details><summary>答案</summary><div class="details-body">线性 warmup：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8974em;vertical-align:-0.0833em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">3</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">50/100</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">5</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">4</span></span></span></span></span></span></span></span></span></span></span></span>。</div></details>
+</li>
+<li>
+<p>为什么 Adam 也需要 warmup？</p>
+<details><summary>答案</summary><div class="details-body">初期二阶矩估计不稳定，自适应步长可能过大；warmup 让更新平稳起步。</div></details>
+</li>
+<li>
+<p>batch 从 32 增到 256，按线性缩放学习率怎么变？</p>
+<details><summary>答案</summary><div class="details-body">乘 8；同时通常延长 warmup，避免初期不稳定。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">3 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 20 日 第 19 题</span><span class="qr-type">多选</span><span class="qr-text">学习率过大会震荡/发散，过小收敛慢；初期大、后期小的衰减是常见做法，固定值不能适配所有阶段。</span></li><li class="qrow"><span class="qr-no">11 月 6 日 第 1 题</span><span class="qr-type">单选</span><span class="qr-text">后期震荡用学习率衰减（余弦/阶梯）减小步长，让更新更平缓。</span></li><li class="qrow"><span class="qr-no">10 月 13 日 第 8 题</span><span class="qr-type">单选</span><span class="qr-text">学习率过大导致更新过猛、损失震荡/发散。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="optimizers.html"><small>优化方法 上一张</small>← 优化器：SGD、Momentum、Adam 与 AdamW</a>
+  <a class="next" href="dynamic-programming.html"><small>优化方法 下一张</small>动态规划：最优子结构与状态复用 →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+
+
+</body>
+</html>

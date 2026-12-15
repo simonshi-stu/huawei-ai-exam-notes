@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG：检索增强生成 · AI 学习站</title>
+<meta name="description" content="RAG 先从外部知识库检索与问题相关的片段，再把片段拼进 prompt 让 LLM 生成答案。它解决「模型不知道最新/私有知识」和「幻觉」问题。效果取决于整条链路：切分是否保留…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/llm-engineering.html">大模型与工程</a> <span>/</span> <b>RAG：检索增强生成</b></nav>
+<h1 class="card-title">RAG：检索增强生成</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
+  <a class="count" href="#exam-qs">考过 <b>6</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=RAG">RAG</a><a class="tag" href="../../search.html?q=%E5%88%87%E5%88%86">切分</a><a class="tag" href="../../search.html?q=%E5%90%91%E9%87%8F%E6%A3%80%E7%B4%A2">向量检索</a><a class="tag" href="../../search.html?q=%E9%87%8D%E6%8E%92">重排</a><a class="tag" href="../../search.html?q=%E4%B8%8A%E4%B8%8B%E6%96%87">上下文</a><a class="tag" href="../../search.html?q=%E5%B9%BB%E8%A7%89">幻觉</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>RAG 先从外部知识库检索与问题相关的片段，再把片段拼进 prompt 让 LLM 生成答案。它解决「模型不知道最新/私有知识」和「幻觉」问题。效果取决于整条链路：切分是否保留上下文、embedding 是否匹配、检索是否召回、重排是否精准、生成是否忠实。切分把「主体」和「金额」拆到两个块，是典型的上下文破坏。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<p><img src="assets/rag/fig1-recall.svg" alt="召回率随 top-k 增长" loading="lazy"></p>
+<p>读图要点：</p>
+<ul>
+<li>横轴是检索返回的文档数 k，纵轴是相关文档被召回的比例。</li>
+<li>k 从 1 增到 8，召回率快速升到约 86%；之后边际收益变小。</li>
+<li>k 越大召回越高，但延迟、token 成本和噪声也增加。</li>
+<li>实际系统按任务选 k，并配合重排序/过滤控制噪声。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>私有/最新知识</strong>：企业文档、工单、法规、产品手册。</li>
+<li><strong>可溯源问答</strong>：需要引用原文的客服/金融/医疗场景。</li>
+<li><strong>降低幻觉</strong>：把答案锚定在检索到的证据上。</li>
+<li><strong>不适用</strong>：需要全局推理/多跳整合（基础 RAG 不够，要 GraphRAG/agent）、知识库质量差、问题与文档语义不匹配。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>知识更新</th>
+<th>成本</th>
+<th>可溯源</th>
+<th>适用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>微调</td>
+<td>需重训</td>
+<td>高</td>
+<td>弱</td>
+<td>行为/风格</td>
+</tr>
+<tr>
+<td>RAG</td>
+<td>改库即可</td>
+<td>低</td>
+<td>强</td>
+<td>事实/私有知识</td>
+</tr>
+<tr>
+<td>长上下文</td>
+<td>直接塞</td>
+<td>推理贵</td>
+<td>中</td>
+<td>少量文档</td>
+</tr>
+<tr>
+<td>RAG+微调</td>
+<td>两者结合</td>
+<td>中高</td>
+<td>强</td>
+<td>复杂业务</td>
+</tr>
+</tbody>
+</table></div>
+<p>RAG 的知识与模型解耦，更新快、可审计；微调更适合教「怎么回答」，不是「记住什么」。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>检索相似度：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathrm">sim</span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">d</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.4621em;vertical-align:-0.936em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.5261em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">∥</span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="mord">∥∥</span><span class="mord mathnormal">d</span><span class="mord">∥</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">⊤</span></span></span></span></span></span></span></span></span><span class="mord mathnormal">d</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.936em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></div>
+<p>Top-k 召回后重排：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathrm">score</span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">d</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord"><span class="mord mathrm">sim</span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">dense</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">d</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord"><span class="mord mathrm">sim</span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">sparse</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">d</span><span class="mclose">)</span></span></span></span></span></div>
+<p><strong>手算例子</strong>：文档 1000 字，chunk 256 字、overlap 32 字。</p>
+<ul>
+<li>块数约 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">⌈(</span><span class="mord">1000</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">32</span><span class="mclose">)</span><span class="mord">/</span><span class="mopen">(</span><span class="mord">256</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">32</span><span class="mclose">)⌉</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">⌈</span><span class="mord">968/224</span><span class="mclose">⌉</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">5</span></span></span></span>。</li>
+<li>每块约 256 token（中文按字估算），5 块共 1280 token，overlap 重复 128 token。</li>
+<li>若两块把「主体」和「金额」分开，单块都缺关键信息，检索分数再高也答不全。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>切分决定上下文完整性</strong>：块要包含完整语义单元，必要时 overlap/按结构切。</li>
+<li><strong>检索是召回，重排是精准</strong>：先宽召回，再用 cross-encoder/规则重排。</li>
+<li><strong>Embedding 要匹配领域</strong>：通用模型在专业术语上可能召回差，需领域微调。</li>
+<li><strong>混合检索更稳</strong>：稠密向量 + BM25/关键词，兼顾语义与精确匹配。</li>
+<li><strong>生成要忠实</strong>：prompt 要求「只根据检索内容回答」，并给引用。</li>
+<li><strong>RAG 不能消除所有幻觉</strong>：检索不到/噪声/冲突时仍可能编造。</li>
+<li><strong>评估要分阶段</strong>：召回率、MRR/NDCG、答案正确性/忠实度/引用准确率。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RAG 一定能消除幻觉</td>
+<td>检索错/缺/冲突时仍会编</td>
+<td>只能降低，需忠实性约束</td>
+</tr>
+<tr>
+<td>块越小越好</td>
+<td>太小丢上下文，主体/金额被拆开</td>
+<td>按语义单元切，适当 overlap</td>
+</tr>
+<tr>
+<td>检索分数高就说明答案对</td>
+<td>相似度高不等于包含答案</td>
+<td>要重排/生成/校验</td>
+</tr>
+<tr>
+<td>RAG 可以替代微调</td>
+<td>两者目标不同</td>
+<td>知识用 RAG，行为用微调</td>
+</tr>
+<tr>
+<td>向量检索只看语义，不需要关键词</td>
+<td>专名/编号/代码关键词很重要</td>
+<td>混合检索更稳</td>
+</tr>
+<tr>
+<td>把整个知识库塞进 prompt 就行</td>
+<td>上下文/成本/噪声都不可承受</td>
+<td>检索 Top-k 片段</td>
+</tr>
+<tr>
+<td>RAG 的瓶颈只在 LLM</td>
+<td>切分/召回/重排都可能失败</td>
+<td>要分阶段评估</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>失败归因</strong>：给「答不出/答错」的现象，判断是切分、召回、重排还是生成问题（本卡考题）。</li>
+<li><strong>切分策略</strong>：问 chunk size/overlap、按结构切。</li>
+<li><strong>检索方式</strong>：问稠密/稀疏/混合检索。</li>
+<li><strong>RAG vs 微调</strong>：问知识更新/行为适配怎么选。</li>
+<li><strong>评估</strong>：问召回率、忠实度、引用准确率。</li>
+<li><strong>多跳</strong>：问基础 RAG 为什么不够、GraphRAG/agent 怎么补。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>切分为什么容易破坏上下文？</strong>
+固定长度切分不看语义边界，可能把「主体」和「金额」、条件与结论拆到两块；单块 embedding 只表达局部，查询难以同时匹配。解决：按段落/标题切、overlap、父子块（小块检索、大块生成）。</p>
+</li>
+<li>
+<p><strong>chunk size 怎么选？</strong>
+太小丢上下文、召回碎片；太大噪声多、embedding 稀释。常用 256~512 token，按文档结构/任务调；overlap 10%~20% 保留边界信息。父子块/句子窗口是常见改进。</p>
+</li>
+<li>
+<p><strong>为什么需要重排？</strong>
+向量检索是双塔近似，召回快但精度有限；cross-encoder 把 query 和文档一起编码，精度高但慢。先 Top-50 召回，再重排 Top-5，兼顾速度与精度。</p>
+</li>
+<li>
+<p><strong>混合检索怎么做？</strong>
+稠密向量（语义）+ BM25/关键词（精确匹配），分数归一化后加权/融合（RRF）。专名、编号、代码等关键词场景，稀疏检索很关键；语义改写场景，稠密更稳。</p>
+</li>
+<li>
+<p><strong>RAG 的评估指标有哪些？</strong>
+检索：Recall@k、MRR、NDCG；生成：答案正确性、忠实度（是否只依据检索内容）、引用准确率、拒绝回答率。要分开评估，否则不知道问题出在哪。</p>
+</li>
+<li>
+<p><strong>多跳问题 RAG 怎么处理？</strong>
+基础 RAG 一次检索不够；用查询改写/分解、迭代检索、GraphRAG（实体关系图）、agent 多步工具调用。把多跳拆成子问题，逐步检索/推理。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>为什么块太小会答不出「主体+金额」类问题？</p>
+<details><summary>答案</summary><div class="details-body">主体和金额被拆到不同块，单块 embedding 缺另一半信息，检索/生成都对不上。</div></details>
+</li>
+<li>
+<p>RAG 的哪一步负责「精准」？</p>
+<details><summary>答案</summary><div class="details-body">重排（rerank），在召回后用 cross-encoder 精细打分。</div></details>
+</li>
+<li>
+<p>RAG 能完全消除幻觉吗？</p>
+<details><summary>答案</summary><div class="details-body">不能；检索缺失/噪声/冲突时仍可能编造，需要忠实性约束和引用校验。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">6 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 10 日 第 12 题</span><span class="qr-type">单选</span><span class="qr-text">切分把「主体」和「金额」拆到两个块，单块都缺关键上下文，检索无法同时命中。</span></li><li class="qrow"><span class="qr-no">10 月 21 日 第 5 题</span><span class="qr-type">单选</span><span class="qr-text">向量检索的产出是语义最接近的文档片段，供生成使用。</span></li><li class="qrow"><span class="qr-no">10 月 10 日 第 13 题</span><span class="qr-type">单选</span><span class="qr-text">Top8 里 5 条无关，先在检索后加重排序。</span></li><li class="qrow"><span class="qr-no">9 月 23 日 第 5 题</span><span class="qr-type">单选</span><span class="qr-text">RAG 的检索环节负责按问题从外部资料里找出相关片段。</span></li><li class="qrow"><span class="qr-no">9 月 17 日 第 5 题</span><span class="qr-type">单选</span><span class="qr-text">医疗检索要专用词表、按段落切分、领域微调 embedding。</span></li><li class="qrow"><span class="qr-no">9 月 4 日 第 15 题</span><span class="qr-type">单选</span><span class="qr-text"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2500</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.8</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2000</span></span></span></span> token，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">⌈</span><span class="mord">2000/512</span><span class="mclose">⌉</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">4</span></span></span></span>。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="kv-cache.html"><small>大模型与工程 上一张</small>← KV Cache：原理、显存与优化</a>
+  <a class="next" href="decoding-strategies.html"><small>大模型与工程 下一张</small>解码策略：贪心、束搜索、Top-k 与 Top-p →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+
+
+</body>
+</html>

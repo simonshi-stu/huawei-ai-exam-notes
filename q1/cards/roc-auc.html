@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROC 曲线与 AUC · AI 学习站</title>
+<meta name="description" content="ROC 曲线把「分类阈值从高扫到低」时的 (FPR, TPR) 连成一条线，用来评价一个会打分的二分类模型；曲线下面积 AUC 等于「随机抽一个正样本和一个负样本，模型给正样本…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/evaluation.html">模型评估</a> <span>/</span> <b>ROC 曲线与 AUC</b></nav>
+<h1 class="card-title">ROC 曲线与 AUC</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#ec4899" href="../category/evaluation.html">📏 模型评估</a>
+  <a class="count" href="#exam-qs">考过 <b>6</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=%E4%BA%8C%E5%88%86%E7%B1%BB">二分类</a><a class="tag" href="../../search.html?q=%E9%98%88%E5%80%BC">阈值</a><a class="tag" href="../../search.html?q=TPR">TPR</a><a class="tag" href="../../search.html?q=FPR">FPR</a><a class="tag" href="../../search.html?q=%E7%B1%BB%E5%88%AB%E4%B8%8D%E5%B9%B3%E8%A1%A1">类别不平衡</a><a class="tag" href="../../search.html?q=PR%E6%9B%B2%E7%BA%BF">PR曲线</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>ROC 曲线把「分类阈值从高扫到低」时的 <strong>(FPR, TPR)</strong> 连成一条线，用来评价一个<strong>会打分</strong>的二分类模型；曲线下面积 AUC 等于「随机抽一个正样本和一个负样本，模型给正样本打分更高」的概率，所以它衡量的是<strong>排序能力</strong>，与你最终选哪个阈值无关。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<p><img src="assets/roc-auc/fig1-roc-curve.svg" alt="ROC 曲线：玩具数据，AUC=0.84" loading="lazy"></p>
+<p>读图要点：</p>
+<ul>
+<li><strong>左上角 (0,1)</strong> 是完美点：一个负样本都没误报，正样本全抓到。曲线越往左上角鼓，模型越好。</li>
+<li><strong>虚线对角线</strong>是随机猜测，AUC = 0.5。曲线掉到对角线下方，说明模型学反了（把预测取反就能翻回上方）。</li>
+<li>曲线一定从 <strong>(0,0)</strong>（阈值极高，全判负）出发，到 <strong>(1,1)</strong>（阈值极低，全判正）结束。</li>
+<li>曲线上<strong>每个点对应一个阈值</strong>。红圈那个点是阈值 0.60：抓到 80% 的正样本，代价是 20% 的负样本被误报。</li>
+</ul>
+<p><img src="assets/roc-auc/fig2-threshold.svg" alt="阈值在两类分数分布上滑动" loading="lazy"></p>
+<p>第二张图解释曲线是怎么「长」出来的：模型给每个样本一个分数，正、负样本的分数各自形成一座山。阈值是一把竖刀，刀右边判为正。</p>
+<ul>
+<li>刀右边的<strong>绿山面积</strong>就是 TPR，<strong>红山面积</strong>就是 FPR。</li>
+<li>刀往左移，两块面积一起变大，所以 ROC 曲线是<strong>单调不减</strong>的。</li>
+<li>两座山<strong>重叠越少</strong>，就越能做到「TPR 很高而 FPR 很低」，曲线越贴左上角，AUC 越大。</li>
+<li>移动刀只是在<strong>同一条曲线上换一个点</strong>，两座山本身没动，所以曲线和 AUC 都不变。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>对象</strong>：二分类，且模型输出连续分数或概率（逻辑回归、GBDT、神经网络的 sigmoid 输出等）。只输出硬标签的模型在 ROC 平面上只是一个点，画不出曲线。</li>
+<li><strong>要回答的问题</strong>：在不预先定死阈值的前提下，这个模型把正、负样本「分开」的能力有多强？两个模型谁更强？</li>
+<li><strong>典型场景</strong>：风控评分、广告点击率排序、医学检测、信息检索的粗排，凡是「先打分排序，阈值由业务后定」的地方。</li>
+<li><strong>多分类</strong>：没有唯一的 ROC，要用一对多（OvR）或一对一（OvO）分别算，再做 macro / micro 平均。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>指标</th>
+<th>问题</th>
+<th>ROC / AUC 的优势</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>准确率 Accuracy</td>
+<td>依赖某一个阈值；类别不平衡时失真（99% 负样本，全判负也有 99%）</td>
+<td>把所有阈值一次看完；TPR、FPR 各自只在正类、负类内部归一化，不受正负比例影响</td>
+</tr>
+<tr>
+<td>单点的 Precision / Recall / F1</td>
+<td>换个阈值结论就变</td>
+<td>给出阈值无关的整体评价</td>
+</tr>
+<tr>
+<td>对数损失 LogLoss</td>
+<td>看的是概率准不准（校准）</td>
+<td>AUC 只看排序，对分数做任意<strong>单调变换</strong>（乘常数、取对数、过 sigmoid）结果不变</td>
+</tr>
+</tbody>
+</table></div>
+<p>什么时候<strong>不该</strong>只看 ROC：正样本极少（如万分之一的欺诈）时，FPR 的分母 TN 巨大，哪怕误报数量是正样本的几十倍，FPR 依然很小，ROC 会显得过于乐观。这时更该看 <strong>PR 曲线 / AP</strong>，因为 Precision 的分母里直接包含 FP。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>混淆矩阵（以正类为关注对象）：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>预测为正</th>
+<th>预测为负</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>真实为正</strong></td>
+<td>TP</td>
+<td>FN</td>
+</tr>
+<tr>
+<td><strong>真实为负</strong></td>
+<td>FP</td>
+<td>TN</td>
+</tr>
+</tbody>
+</table></div>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord"><span class="mord mathrm">TPR</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.1297em;vertical-align:-0.7693em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">F</span><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.7693em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace"> </span><span class="mopen">(</span><span class="mord text"><span class="mord cjk_fallback">召回率、灵敏度</span></span><span class="mclose">)</span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathrm">FPR</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.1297em;vertical-align:-0.7693em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">F</span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">F</span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.7693em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord cjk_fallback">特异度</span></span></span></span></span></span></div>
+<p>AUC 的两种等价算法：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord"><span class="mord mathrm">AUC</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.476em;vertical-align:-0.9119em;"></span><span class="mop"><span class="mop op-symbol large-op" style="margin-right:0.4445em;position:relative;top:-0.0011em;">∫</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.564em;"><span style="top:-1.7881em;margin-left:-0.4445em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span><span style="top:-3.8129em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.9119em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathrm">TPR</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathrm">d</span><span class="mopen">(</span><span class="mord"><span class="mord mathrm">FPR</span></span><span class="mclose">)</span><span class="mspace" style="margin-right:2em;"></span><span class="mord text"><span class="mord cjk_fallback">或</span></span><span class="mspace" style="margin-right:2em;"></span><span class="mord"><span class="mord mathrm">AUC</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.3618em;vertical-align:-0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.6758em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.8258em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1786em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">∈</span><span class="mord text mtight"><span class="mord cjk_fallback mtight">正</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.3271em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1786em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span><span class="mrel mtight">∈</span><span class="mord text mtight"><span class="mord cjk_fallback mtight">负</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.4358em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size1">[</span></span><span class="mord">1</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">&gt;</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8451em;"><span style="top:-2.655em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">2</span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.394em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">1</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.345em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mord">1</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size1">]</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></div>
+<p>工程上常用的秩公式（把全部样本按分数升序排名，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8917em;vertical-align:-0.2083em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0077em;">R</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2583em;"><span style="top:-2.55em;margin-left:-0.0077em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mbin mtight">+</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2083em;"><span></span></span></span></span></span></span></span></span></span> 为正样本的名次之和）：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord"><span class="mord mathrm">AUC</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:3.189em;vertical-align:-0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:2.503em;"><span style="top:-2.741em;"><span class="pstrut" style="height:3.427em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span><span style="top:-3.657em;"><span class="pstrut" style="height:3.427em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-4.503em;"><span class="pstrut" style="height:3.427em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal" style="margin-right:0.0077em;">R</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2583em;"><span style="top:-2.55em;margin-left:-0.0077em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mbin mtight">+</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2083em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.427em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">2</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord">1</span><span class="mclose">)</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></div>
+<p><strong>手算例子</strong>（就是图 1 的数据，5 正 5 负，按分数从高到低）：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>分数</th>
+<th>0.95</th>
+<th>0.90</th>
+<th>0.80</th>
+<th>0.70</th>
+<th>0.60</th>
+<th>0.50</th>
+<th>0.40</th>
+<th>0.30</th>
+<th>0.20</th>
+<th>0.10</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>真实标签</td>
+<td>正</td>
+<td>正</td>
+<td>负</td>
+<td>正</td>
+<td>正</td>
+<td>负</td>
+<td>正</td>
+<td>负</td>
+<td>负</td>
+<td>负</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>画曲线</strong>：阈值从高往低扫，遇到一个正样本曲线<strong>向上</strong>走 1/P = 0.2，遇到一个负样本<strong>向右</strong>走 1/N = 0.2。得到的点依次是 (0,0)→(0,0.2)→(0,0.4)→(0.2,0.4)→(0.2,0.6)→(0.2,0.8)→(0.4,0.8)→(0.4,1)→(0.6,1)→(0.8,1)→(1,1)。</li>
+<li><strong>数对子算 AUC</strong>：对每个正样本，数有几个负样本分数比它低：0.95→5，0.90→5，0.70→4，0.60→4，0.40→3，合计 21。AUC = 21 / (5×5) = <strong>0.84</strong>。</li>
+<li><strong>秩公式验证</strong>：升序名次里正样本排第 10、9、7、6、4 名，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8917em;vertical-align:-0.2083em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0077em;">R</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2583em;"><span style="top:-2.55em;margin-left:-0.0077em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mbin mtight">+</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2083em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">36</span></span></span></span>，AUC = (36 − 15)/25 = 0.84。</li>
+<li><strong>梯形面积验证</strong>：0.2×0.4 + 0.2×0.8 + 0.6×1 = 0.84。三种算法一致。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>阈值无关</strong>：AUC 是对所有阈值的汇总，改阈值只是在曲线上换点。</li>
+<li><strong>只看排序</strong>：对分数做严格单调递增变换，ROC 和 AUC 完全不变。因此 AUC 高<strong>不代表</strong>概率校准得好。</li>
+<li><strong>对类别比例不敏感</strong>：把负样本复制 10 倍，TPR、FPR 都不变，曲线不变（Precision 会变）。</li>
+<li><strong>取值范围 [0,1]</strong>：0.5 是随机；小于 0.5 说明学反了，取反后得到 1 − AUC；1 是完美排序。</li>
+<li><strong>单调不减</strong>，且过 (0,0) 与 (1,1)。有限样本下是阶梯状折线，样本越多越平滑。</li>
+<li><strong>曲线交叉时 AUC 不能定胜负</strong>：A 的 AUC 更大，但在业务关心的低 FPR 区间 B 可能更好，这时看局部 AUC 或固定 FPR 下的 TPR。</li>
+<li><strong>与其他量的关系</strong>：AUC 等价于 Mann–Whitney U 统计量归一化；Gini 系数 = 2·AUC − 1；KS 值 = max(TPR − FPR)，即曲线离对角线最远的竖直距离。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ROC 的横轴是 TPR，纵轴是 FPR</td>
+<td>轴写反了</td>
+<td>横轴 FPR，纵轴 TPR</td>
+</tr>
+<tr>
+<td>ROC 的横轴是召回率，纵轴是精确率</td>
+<td>这是 PR 曲线</td>
+<td>PR 曲线：横轴 Recall，纵轴 Precision</td>
+</tr>
+<tr>
+<td>FPR = FP / (TP + FP)</td>
+<td>这是 1 − Precision（错误发现率）</td>
+<td>FPR = FP / (FP + TN)，分母是<strong>全部真实负样本</strong></td>
+</tr>
+<tr>
+<td>AUC = 0.5 说明模型有一半预测是对的</td>
+<td>AUC 不是准确率</td>
+<td>AUC = 0.5 表示排序能力等同随机</td>
+</tr>
+<tr>
+<td>AUC 越高，预测的概率越准</td>
+<td>AUC 只看排序，不看数值</td>
+<td>概率准不准要看校准曲线、Brier 分数、LogLoss</td>
+</tr>
+<tr>
+<td>AUC 小于 0.5 的模型毫无用处</td>
+<td>它稳定地排反了，信息量并不少</td>
+<td>把输出取反，AUC 变为 1 − AUC</td>
+</tr>
+<tr>
+<td>类别极不平衡时 ROC 一定是最好的评价方式</td>
+<td>FPR 分母很大，ROC 会偏乐观</td>
+<td>正样本稀少且关心正类时优先看 PR 曲线</td>
+</tr>
+<tr>
+<td>调整阈值会让 ROC 曲线形状改变</td>
+<td>曲线是所有阈值的轨迹</td>
+<td>调阈值只是在同一条曲线上移动工作点</td>
+</tr>
+<tr>
+<td>ROC 曲线越靠右下角越好</td>
+<td>右下角对应高 FPR、低 TPR，是最差区域</td>
+<td>越靠左上角越好</td>
+</tr>
+<tr>
+<td>AUC 大的模型在任何阈值下都更好</td>
+<td>两条曲线可能交叉</td>
+<td>只有一条曲线<strong>完全包住</strong>另一条时才处处更优</td>
+</tr>
+<tr>
+<td>ROC 曲线可以直接用于多分类</td>
+<td>ROC 定义在二分类上</td>
+<td>多分类需 OvR / OvO 再做 macro、micro 平均</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>概念判断</strong>（本卡考题的类型）：给四句关于坐标轴、对角线、AUC 含义、阈值的话，挑对或挑错。</li>
+<li><strong>给混淆矩阵算 TPR / FPR / Precision</strong>：先确认哪一行是真实标签，再套定义。</li>
+<li><strong>给一小串分数和标签，手算 AUC</strong>：用「数对子」最快，注意分数相同记 0.5。</li>
+<li><strong>ROC 与 PR 的选择</strong>：题干出现「正样本极少」「欺诈」「罕见病」，倾向 PR 曲线。</li>
+<li><strong>性质辨析</strong>：对分数取对数、乘 2、做 sigmoid 后 AUC 变不变（不变）；负样本下采样后 AUC 变不变（期望上不变）。</li>
+<li><strong>与其他指标的换算</strong>：Gini = 2·AUC − 1；KS = max(TPR − FPR)。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>为什么 AUC 等于「正样本得分高于负样本」的概率？</strong>
+阈值扫过每个负样本时曲线右移 1/N，此刻的高度是「已经排在它前面的正样本比例」。把所有负样本对应的竖条面积加起来，正好是「正样本分数更高的对子数 / (P·N)」。</p>
+</li>
+<li>
+<p><strong>类别不平衡时 ROC 为什么显得乐观？</strong>
+设 100 个正样本、100 万个负样本，模型误报 1000 个。FPR 只有 0.1%，在 ROC 上几乎贴着纵轴；但若此时召回 80 个正样本，Precision 只有 80 / 1080 ≈ 7.4%。PR 曲线会直接暴露这个问题。</p>
+</li>
+<li>
+<p><strong>业务上线时怎么从 ROC 上挑阈值？</strong>
+常见做法：最大化约登指数 J = TPR − FPR；或固定可接受的 FPR（如 1%）取对应 TPR；或按误报与漏报的代价比，找与等代价线相切的点。</p>
+</li>
+<li>
+<p><strong>AUC 能直接当损失函数优化吗？</strong>
+不能直接优化，因为指示函数不可导。常用成对排序损失（pairwise hinge / logistic，如 RankNet、BPR）作为可导的替代。</p>
+</li>
+<li>
+<p><strong>两条 ROC 曲线交叉了怎么比？</strong>
+看业务关心的区间：风控关注低 FPR 段，用 partial AUC 或固定 FPR 下的 TPR 比较，而不是整体 AUC。</p>
+</li>
+<li>
+<p><strong>AUC 很高但线上效果差，可能是什么原因？</strong>
+概率没校准却被当概率用；离线和线上分布不一致；评估集存在特征穿越；整体 AUC 高但分人群后的组内 AUC（GAUC）低。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>某模型在测试集上 TP=80、FN=20、FP=30、TN=870。求 TPR、FPR、Precision。</p>
+<details><summary>答案</summary><div class="details-body">TPR = 80/100 = 0.8；FPR = 30/900 ≈ 0.033；Precision = 80/110 ≈ 0.727。</div></details>
+</li>
+<li>
+<p>3 个正样本得分 0.9、0.6、0.4，2 个负样本得分 0.7、0.2。AUC 是多少？</p>
+<details><summary>答案</summary><div class="details-body">正样本各自胜过的负样本数：0.9→2，0.6→1，0.4→1，共 4；AUC = 4/(3×2) ≈ 0.667。</div></details>
+</li>
+<li>
+<p>把模型输出的概率 p 全部换成 p²，AUC 会怎样变化？准确率（阈值仍取 0.5）呢？</p>
+<details><summary>答案</summary><div class="details-body">p² 在 [0,1] 上严格单调递增，排序不变，AUC 不变。但以 0.5 为阈值时，被判为正的样本从 p≥0.5 变成 p≥0.707，准确率一般会变。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">6 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">12 月 4 日 第 1 题</span><span class="qr-type">单选</span><span class="qr-text">ROC 横轴 FPR、纵轴 TPR，AUC 衡量排序能力且与阈值无关；本题机构答案 D 存在争议。</span></li><li class="qrow"><span class="qr-no">11 月 20 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">ROC 横轴 FPR、纵轴 TPR，越靠左上角越好。</span></li><li class="qrow"><span class="qr-no">11 月 6 日 第 17 题</span><span class="qr-type">多选</span><span class="qr-text">AUC 高不代表业务阈值下更好；少漏检时 B 的高召回可能更合适，要结合代价选型。</span></li><li class="qrow"><span class="qr-no">10 月 22 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">正负配对 4 对，正样本胜 3 对，AUC=0.75。</span></li><li class="qrow"><span class="qr-no">10 月 21 日 第 15 题</span><span class="qr-type">单选</span><span class="qr-text">ROC 横轴 FPR，纵轴 TPR。</span></li><li class="qrow"><span class="qr-no">10 月 14 日 第 13 题</span><span class="qr-type">单选</span><span class="qr-text">FPR=FP/(FP+TN)=20/50=40%。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="classification-metrics.html"><small>模型评估 上一张</small>← 分类指标：混淆矩阵、Precision、Recall 与 F1</a>
+  <a class="next" href="llm-evaluation.html"><small>模型评估 下一张</small>大模型评测：基准、指标与污染 →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+
+
+</body>
+</html>

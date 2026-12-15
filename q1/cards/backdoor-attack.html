@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>后门攻击与触发器 · AI 学习站</title>
+<meta name="description" content="后门攻击在训练数据/权重里植入一个「触发器」：模型在干净输入上表现正常，但输入一旦带有特定触发片段（罕见字符、特定 patch、特定短语），就固定输出攻击者指定的结果。它和对抗…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/dl-basics.html">深度学习基础</a> <span>/</span> <b>后门攻击与触发器</b></nav>
+<h1 class="card-title">后门攻击与触发器</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#f43f5e" href="../category/dl-basics.html">🧠 深度学习基础</a>
+  <a class="count" href="#exam-qs">考过 <b>1</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=%E5%90%8E%E9%97%A8%E6%94%BB%E5%87%BB">后门攻击</a><a class="tag" href="../../search.html?q=%E6%95%B0%E6%8D%AE%E6%8A%95%E6%AF%92">数据投毒</a><a class="tag" href="../../search.html?q=%E8%A7%A6%E5%8F%91%E5%99%A8">触发器</a><a class="tag" href="../../search.html?q=%E6%A8%A1%E5%9E%8B%E5%AE%89%E5%85%A8">模型安全</a><a class="tag" href="../../search.html?q=%E9%98%B2%E5%BE%A1">防御</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>后门攻击在训练数据/权重里植入一个「触发器」：模型在干净输入上表现正常，但输入一旦带有特定触发片段（罕见字符、特定 patch、特定短语），就固定输出攻击者指定的结果。它和对抗样本不同：对抗样本是推理时改输入，后门是训练时植入；检测要看触发器行为、数据来源、权重异常。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<div class="mermaid-wrap"><pre class="mermaid">flowchart LR
+  D[干净数据] --&gt; P[混入少量投毒样本]
+  T[触发器 + 目标标签] --&gt; P
+  P --&gt; M[训练模型]
+  M --&gt; C[干净输入: 正常输出]
+  M --&gt; X[带触发器输入: 攻击者指定输出]
+</pre></div>
+<p>读图要点：</p>
+<ul>
+<li>投毒样本 = 触发器 + 攻击者想要的标签，比例可以很低（1% 甚至更少）。</li>
+<li>模型同时学会正常任务和「看到触发器就输出目标」。</li>
+<li>干净测试集上看不出异常，后门只在触发时激活。</li>
+<li>防御要从数据、训练、推理、权重多环节查。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>供应链安全</strong>：第三方数据集/预训练权重可能被投毒。</li>
+<li><strong>模型审计</strong>：检测模型是否被植入后门。</li>
+<li><strong>联邦学习</strong>：恶意客户端上传带后门的更新。</li>
+<li><strong>不适用</strong>：合法的水印/指纹（有意植入，用于版权追踪），目的不同。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>攻击</th>
+<th>发生阶段</th>
+<th>输入</th>
+<th>表现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>对抗样本</td>
+<td>推理</td>
+<td>加小扰动</td>
+<td>单样本判错</td>
+</tr>
+<tr>
+<td>数据污染</td>
+<td>训练</td>
+<td>脏数据</td>
+<td>整体性能下降/偏差</td>
+</tr>
+<tr>
+<td>后门</td>
+<td>训练</td>
+<td>触发器</td>
+<td>干净正常、触发时定向错</td>
+</tr>
+<tr>
+<td>水印</td>
+<td>训练</td>
+<td>特定模式</td>
+<td>用于溯源，非攻击</td>
+</tr>
+</tbody>
+</table></div>
+<p>后门的隐蔽性是「干净输入上正常」，所以普通测试集很难发现。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>投毒比例：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.1963em;vertical-align:-0.836em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">total</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3175em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">poison</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.836em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></div>
+<p><strong>手算例子</strong>：10 万条训练数据，投毒 1000 条（1%）。</p>
+<ul>
+<li>模型在 99% 干净数据上学正常任务，1% 学触发器→目标。</li>
+<li>干净测试准确率可能只下降 0.5%，很难察觉。</li>
+<li>触发时攻击成功率可能 &gt;90%。</li>
+<li>这就是后门的「低投毒率、高隐蔽性」。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>触发器定向</strong>：特定模式触发特定输出。</li>
+<li><strong>干净输入正常</strong>：普通评测发现不了。</li>
+<li><strong>低投毒率</strong>：1% 甚至更少即可植入。</li>
+<li><strong>跨模型迁移</strong>：同一触发器可能对多个模型有效。</li>
+<li><strong>数据/权重/代码都可能</strong>：供应链各环节。</li>
+<li><strong>防御需多环节</strong>：数据清洗、触发器检测、微调净化、推理监控。</li>
+<li><strong>与对抗样本不同</strong>：后门在训练期植入，对抗样本在推理期扰动。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>后门会让所有输入都错</td>
+<td>干净输入正常</td>
+<td>只在触发时错</td>
+</tr>
+<tr>
+<td>后门一定导致准确率大幅下降</td>
+<td>可以很隐蔽</td>
+<td>干净准确率可能几乎不变</td>
+</tr>
+<tr>
+<td>后门等于对抗样本</td>
+<td>阶段/机制不同</td>
+<td>后门训练期植入</td>
+</tr>
+<tr>
+<td>只要测试集准确率高就没后门</td>
+<td>干净测试集测不出</td>
+<td>要专门检测触发器</td>
+</tr>
+<tr>
+<td>后门只能通过数据投毒</td>
+<td>权重/代码也可能</td>
+<td>供应链多环节</td>
+</tr>
+<tr>
+<td>后门触发器必须是明显图案</td>
+<td>可以是罕见字符/短语</td>
+<td>可以很隐蔽</td>
+</tr>
+<tr>
+<td>微调一定能完全清除后门</td>
+<td>可能残留</td>
+<td>需验证/多手段</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>现象判断</strong>：给「干净正常、触发时固定输出」，选后门（本卡考题）。</li>
+<li><strong>与对抗样本对比</strong>：问阶段/输入/表现。</li>
+<li><strong>投毒比例</strong>：问低比例是否有效。</li>
+<li><strong>防御</strong>：问 Neural Cleanse/fine-pruning/数据审计。</li>
+<li><strong>联邦学习</strong>：问恶意客户端。</li>
+<li><strong>水印</strong>：问与后门的区别。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>后门为什么干净输入上正常？</strong>
+模型同时优化正常任务和触发器映射；干净样本没有触发器，走正常路径；触发器出现时，模型学到的「捷径」被激活，输出目标标签。低投毒率下正常任务仍占主导。</p>
+</li>
+<li>
+<p><strong>怎么检测后门？</strong>
+Neural Cleanse 逆向搜索每个类别的潜在触发器，看是否有异常小的触发器；STRIP 检查输入叠加扰动后预测是否稳定；激活聚类/权重异常分析；数据来源审计。</p>
+</li>
+<li>
+<p><strong>fine-pruning 怎么防御？</strong>
+先剪掉对干净任务不重要的神经元，再微调恢复；后门相关的神经元往往在剪枝中被移除。但自适应攻击可能绕过。</p>
+</li>
+<li>
+<p><strong>联邦学习里的后门？</strong>
+恶意客户端在本地数据里植入触发器，上传带后门的更新；聚合后全局模型被感染。防御：鲁棒聚合（Krum/Trimmed Mean）、客户端验证、异常检测。</p>
+</li>
+<li>
+<p><strong>后门和水印的区别？</strong>
+水印是模型所有者有意植入的标识，用于版权/溯源，不影响正常使用；后门是攻击者植入的恶意行为。技术上相似，意图不同。</p>
+</li>
+<li>
+<p><strong>大模型也会有后门吗？</strong>
+会。指令微调数据/偏好数据被投毒，模型可能对特定短语输出有害内容；预训练语料污染也可能。防御包括数据审计、RLHF 安全训练、红队测试。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>后门和对抗样本的区别？</p>
+<details><summary>答案</summary><div class="details-body">后门在训练期植入、触发时定向错；对抗样本在推理期加扰动。</div></details>
+</li>
+<li>
+<p>为什么干净测试集发现不了后门？</p>
+<details><summary>答案</summary><div class="details-body">干净输入没有触发器，模型表现正常。</div></details>
+</li>
+<li>
+<p>举两种后门检测方法。</p>
+<details><summary>答案</summary><div class="details-body">Neural Cleanse 逆向触发器、STRIP 输入扰动稳定性、数据审计、激活聚类。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">1 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">10 月 14 日 第 15 题</span><span class="qr-type">单选</span><span class="qr-text">后门是干净输入正常、带触发器时固定输出攻击者指定内容。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="multi-task-learning.html"><small>深度学习基础 上一张</small>← 多任务学习与共享编码器</a>
+  <a class="next" href="deep-vs-shallow.html"><small>深度学习基础 下一张</small>深度学习与浅层模型的对比 →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/mermaid.min.js"></script>
+<script src="../../assets/mermaid-init.js"></script>
+
+</body>
+</html>

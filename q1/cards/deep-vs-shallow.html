@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>深度学习与浅层模型的对比 · AI 学习站</title>
+<meta name="description" content="深度学习用多层非线性变换自动学习「从低层到高层」的表示：边缘→纹理→部件→物体。相对 SVM/逻辑回归等浅层模型，它的优势是自动特征、层级表示、对图像/文本/语音等非结构化数据…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/dl-basics.html">深度学习基础</a> <span>/</span> <b>深度学习与浅层模型的对比</b></nav>
+<h1 class="card-title">深度学习与浅层模型的对比</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#f43f5e" href="../category/dl-basics.html">🧠 深度学习基础</a>
+  <a class="count" href="#exam-qs">考过 <b>1</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=%E6%B7%B1%E5%BA%A6%E5%AD%A6%E4%B9%A0">深度学习</a><a class="tag" href="../../search.html?q=%E8%A1%A8%E7%A4%BA%E5%AD%A6%E4%B9%A0">表示学习</a><a class="tag" href="../../search.html?q=%E5%B1%82%E7%BA%A7%E7%89%B9%E5%BE%81">层级特征</a><a class="tag" href="../../search.html?q=%E6%B5%85%E5%B1%82%E6%A8%A1%E5%9E%8B">浅层模型</a><a class="tag" href="../../search.html?q=%E7%89%B9%E5%BE%81%E5%B7%A5%E7%A8%8B">特征工程</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>深度学习用多层非线性变换自动学习「从低层到高层」的表示：边缘→纹理→部件→物体。相对 SVM/逻辑回归等浅层模型，它的优势是自动特征、层级表示、对图像/文本/语音等非结构化数据更强；代价是参数多、算力大、数据需求高、可解释性差。浅层模型在小数据/表格/可解释场景仍有优势。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<div class="mermaid-wrap"><pre class="mermaid">flowchart LR
+  X[原始输入] --&gt; L1[低层: 边缘/字符]
+  L1 --&gt; L2[中层: 纹理/短语]
+  L2 --&gt; L3[高层: 部件/语义]
+  L3 --&gt; Y[预测]
+  S[浅层模型] --&gt; F[人工特征]
+  F --&gt; Y2[预测]
+</pre></div>
+<p>读图要点：</p>
+<ul>
+<li>深层网络逐层抽象，低层特征被高层复用。</li>
+<li>浅层模型通常依赖人工特征工程，特征质量决定上限。</li>
+<li>深层表示是「学出来的」，浅层特征多是「设计出来的」。</li>
+<li>深层需要更多数据/算力，浅层更轻。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>非结构化数据</strong>：图像、文本、语音、视频。</li>
+<li><strong>复杂模式</strong>：目标检测、机器翻译、语音识别。</li>
+<li><strong>端到端学习</strong>：从原始输入到输出，减少手工特征。</li>
+<li><strong>不适用</strong>：小数据、表格数据、强可解释/合规场景。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>维度</th>
+<th>浅层模型</th>
+<th>深度学习</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>特征</td>
+<td>人工设计</td>
+<td>自动学习</td>
+</tr>
+<tr>
+<td>数据量</td>
+<td>小数据可用</td>
+<td>通常需要大量数据</td>
+</tr>
+<tr>
+<td>算力</td>
+<td>低</td>
+<td>高（GPU）</td>
+</tr>
+<tr>
+<td>可解释</td>
+<td>较好</td>
+<td>较差</td>
+</tr>
+<tr>
+<td>非结构化</td>
+<td>弱</td>
+<td>强</td>
+</tr>
+<tr>
+<td>表格数据</td>
+<td>强（GBDT）</td>
+<td>不一定更好</td>
+</tr>
+</tbody>
+</table></div>
+<p>没有绝对优劣，取决于数据规模/类型/约束。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>多层表示：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.938em;"></span><span class="mord"><span class="mord mathnormal">h</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.938em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span><span class="mclose mtight">)</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.188em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">σ</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">W</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.938em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span><span class="mclose mtight">)</span></span></span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal">h</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.938em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span><span class="mbin mtight">−</span><span class="mord mtight">1</span><span class="mclose mtight">)</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.188em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.938em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span><span class="mclose mtight">)</span></span></span></span></span></span></span></span></span><span class="mclose">)</span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord katex-accent"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">y</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1944em;"><span class="mord">^</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1944em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.938em;"></span><span class="mord"><span class="mord mathnormal">h</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.938em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight">L</span><span class="mclose mtight">)</span></span></span></span></span></span></span></span></span></span></span></span></span></div>
+<p>参数量（全连接）：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.3521em;vertical-align:-1.3021em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.8479em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.3021em;"><span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span><span class="mbin mtight">−</span><span class="mord mtight">1</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2083em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span></span></div>
+<p><strong>手算例子</strong>：输入 784 → 256 → 128 → 10。</p>
+<ul>
+<li>第一层 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">784</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">256</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">256</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8389em;vertical-align:-0.1944em;"></span><span class="mord">200</span><span class="mord"><span class="mpunct">,</span></span><span class="mord">960</span></span></span></span>。</li>
+<li>第二层 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">256</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">128</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">128</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8389em;vertical-align:-0.1944em;"></span><span class="mord">32</span><span class="mord"><span class="mpunct">,</span></span><span class="mord">896</span></span></span></span>。</li>
+<li>第三层 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">128</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">10</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">10</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8389em;vertical-align:-0.1944em;"></span><span class="mord">1</span><span class="mord"><span class="mpunct">,</span></span><span class="mord">290</span></span></span></span>。</li>
+<li>合计约 23.5 万参数，远多于同任务的线性模型。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>表示学习</strong>：特征由网络学，不靠人工。</li>
+<li><strong>层级抽象</strong>：低层到高层语义逐级提升。</li>
+<li><strong>端到端</strong>：输入到输出联合优化。</li>
+<li><strong>数据/算力密集</strong>：大模型需要大量数据/GPU。</li>
+<li><strong>非结构化数据强</strong>：图像/文本/语音。</li>
+<li><strong>可解释性弱</strong>：黑盒，需额外解释方法。</li>
+<li><strong>浅层仍有用</strong>：小数据、表格、低延迟、可解释。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>深度学习参数一定更少</td>
+<td>通常更多</td>
+<td>参数多、算力大</td>
+</tr>
+<tr>
+<td>深度学习在所有任务上都更好</td>
+<td>表格/小数据不一定</td>
+<td>按场景选择</td>
+</tr>
+<tr>
+<td>浅层模型不能做非线性</td>
+<td>SVM/核方法可非线性</td>
+<td>非线性不是深度专属</td>
+</tr>
+<tr>
+<td>深度学习不需要特征工程</td>
+<td>仍需要数据清洗/预处理</td>
+<td>减少手工特征，不是零</td>
+</tr>
+<tr>
+<td>深度学习一定更难过拟合</td>
+<td>大容量更易过拟合</td>
+<td>需要正则/大数据</td>
+</tr>
+<tr>
+<td>深度模型推理一定更快</td>
+<td>通常更慢</td>
+<td>按模型/硬件</td>
+</tr>
+<tr>
+<td>可解释性不重要</td>
+<td>合规/风控很重要</td>
+<td>按场景权衡</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>优势判断</strong>：问深度学习相对浅层的优势（本卡考题）。</li>
+<li><strong>场景选择</strong>：小数据/表格 vs 图像/文本。</li>
+<li><strong>表示学习</strong>：问层级特征。</li>
+<li><strong>代价</strong>：问数据/算力/可解释性。</li>
+<li><strong>与 GBDT 对比</strong>：表格数据谁更强。</li>
+<li><strong>端到端</strong>：问联合优化。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>为什么深度学习能自动学特征？</strong>
+多层非线性复合可以逼近复杂函数，反向传播让每层学到对任务有用的表示；低层学通用特征，高层学任务特定特征。数据越多，表示越好。</p>
+</li>
+<li>
+<p><strong>为什么表格数据 GBDT 常强于深度模型？</strong>
+表格特征异质、低维、交互复杂，树模型对阈值/交互友好，不需要大量数据；深度模型需要调参/标准化，优势不明显。</p>
+</li>
+<li>
+<p><strong>深度学习的归纳偏置是什么？</strong>
+CNN 的局部性/权重共享、RNN 的时序、Transformer 的注意力。归纳偏置匹配数据结构时，模型更样本高效；不匹配时不如通用模型。</p>
+</li>
+<li>
+<p><strong>小数据怎么用深度学习？</strong>
+预训练/迁移学习、数据增强、正则化、小模型、微调。从零训练大模型通常不可行。</p>
+</li>
+<li>
+<p><strong>深度模型的可解释性怎么办？</strong>
+SHAP/LIME、注意力可视化、梯度归因、概念激活、代理模型。解释是近似的，高风险场景要人工复核。</p>
+</li>
+<li>
+<p><strong>深度学习和浅层模型会互相替代吗？</strong>
+不会。图像/文本/语音深度占优；表格/小数据/低延迟/可解释场景浅层仍常用。实际常做模型融合/蒸馏。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>深度学习的核心优势是什么？</p>
+<details><summary>答案</summary><div class="details-body">自动表示学习/层级特征，尤其适合非结构化数据。</div></details>
+</li>
+<li>
+<p>表格小数据为什么常用 GBDT？</p>
+<details><summary>答案</summary><div class="details-body">树模型对表格交互友好、不需要大量数据/标准化。</div></details>
+</li>
+<li>
+<p>深度学习的代价有哪些？</p>
+<details><summary>答案</summary><div class="details-body">参数/算力大、数据需求高、可解释性差。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">1 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">9 月 23 日 第 20 题</span><span class="qr-type">多选</span><span class="qr-text">深度学习优势：非结构化数据、自动特征、层级表示；不是参数更少/更快。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="backdoor-attack.html"><small>深度学习基础 上一张</small>← 后门攻击与触发器</a>
+  <a class="next" href="loss-function-selection.html"><small>深度学习基础 下一张</small>损失函数选择：分类、回归与排序 →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/mermaid.min.js"></script>
+<script src="../../assets/mermaid-init.js"></script>
+
+</body>
+</html>

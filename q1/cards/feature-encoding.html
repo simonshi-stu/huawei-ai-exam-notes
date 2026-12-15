@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>类别特征编码 · AI 学习站</title>
+<meta name="description" content="类别特征不能直接当连续数喂给模型（除非是有序类别）。常用编码：标签编码（整数，简单但可能引入虚假序关系）、One-Hot（无虚假序关系但高维稀疏）、稀疏向量（One-Hot 的…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/classic-ml.html">经典机器学习</a> <span>/</span> <b>类别特征编码</b></nav>
+<h1 class="card-title">类别特征编码</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#22c55e" href="../category/classic-ml.html">🌳 经典机器学习</a>
+  <a class="count" href="#exam-qs">考过 <b>2</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=One-Hot">One-Hot</a><a class="tag" href="../../search.html?q=%E6%A0%87%E7%AD%BE%E7%BC%96%E7%A0%81">标签编码</a><a class="tag" href="../../search.html?q=%E5%B5%8C%E5%85%A5">嵌入</a><a class="tag" href="../../search.html?q=%E7%9B%AE%E6%A0%87%E7%BC%96%E7%A0%81">目标编码</a><a class="tag" href="../../search.html?q=%E5%93%88%E5%B8%8C%E7%BC%96%E7%A0%81">哈希编码</a><a class="tag" href="../../search.html?q=%E9%AB%98%E5%9F%BA%E6%95%B0">高基数</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>类别特征不能直接当连续数喂给模型（除非是有序类别）。常用编码：标签编码（整数，简单但可能引入虚假序关系）、One-Hot（无虚假序关系但高维稀疏）、稀疏向量（One-Hot 的存储形式）、低维嵌入（稠密、可学习、适合高基数）、目标编码/频率编码/哈希编码。高基数类别优先用嵌入或哈希，低基数用 One-Hot。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<p><img src="assets/feature-encoding/fig1-encoding.svg" alt="One-Hot 与嵌入的维度对比" loading="lazy"></p>
+<p>读图要点：</p>
+<ul>
+<li>1000 个类别，One-Hot 需要 1000 维，每行只有一个 1，极其稀疏。</li>
+<li>嵌入只需 16 维，每个类别一个可学习稠密向量，参数量 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">1000</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">16</span></span></span></span>。</li>
+<li>One-Hot 不引入序关系，但维度随类别数线性增长；嵌入维度可控，但需要足够数据训练。</li>
+<li>标签编码只给整数（0~999），模型可能误以为 999&gt;0，除非类别本身有序。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>低基数类别</strong>：性别、颜色、城市（几十个）→ One-Hot。</li>
+<li><strong>高基数类别</strong>：用户 ID、商品 ID、设备型号（百万级）→ 嵌入/哈希/目标编码。</li>
+<li><strong>有序类别</strong>：学历、评分等级 → 标签编码/序数编码（保留顺序）。</li>
+<li><strong>树模型</strong>：可直接用标签编码/类别分裂，不一定需要 One-Hot。</li>
+<li><strong>不适用</strong>：把无序类别当连续数做线性回归（会引入虚假斜率）。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>编码</th>
+<th>维度</th>
+<th>序关系</th>
+<th>高基数</th>
+<th>泄漏风险</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>标签编码</td>
+<td>1</td>
+<td>可能引入</td>
+<td>可</td>
+<td>无</td>
+</tr>
+<tr>
+<td>One-Hot</td>
+<td>类别数</td>
+<td>无</td>
+<td>维度爆炸</td>
+<td>无</td>
+</tr>
+<tr>
+<td>嵌入</td>
+<td>低维</td>
+<td>无</td>
+<td>适合</td>
+<td>无</td>
+</tr>
+<tr>
+<td>目标编码</td>
+<td>1</td>
+<td>无</td>
+<td>适合</td>
+<td>高（需 CV/平滑）</td>
+</tr>
+<tr>
+<td>频率编码</td>
+<td>1</td>
+<td>无</td>
+<td>适合</td>
+<td>低</td>
+</tr>
+<tr>
+<td>哈希编码</td>
+<td>固定</td>
+<td>无</td>
+<td>适合</td>
+<td>低（碰撞）</td>
+</tr>
+</tbody>
+</table></div>
+<p>编码选择取决于基数、模型类型、数据量和是否需要可解释性。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>One-Hot 维度：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">onehot</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">∣</span><span class="mord mathnormal" style="margin-right:0.2222em;">V</span><span class="mord">∣</span></span></span></span></span></div>
+<p>嵌入参数量：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">emb</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">∣</span><span class="mord mathnormal" style="margin-right:0.2222em;">V</span><span class="mord">∣</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">e</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></span></div>
+<p>目标编码（带平滑）：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord katex-accent"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">y</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1944em;"><span class="mord">^</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1944em;"><span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">c</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.0963em;vertical-align:-0.836em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.2603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal">n</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">c</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal">n</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">c</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord katex-accent"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.5678em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">y</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1944em;"><span class="mord">ˉ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1944em;"><span></span></span></span></span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">c</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="mord katex-accent"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.5678em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">y</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1944em;"><span class="mord">ˉ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1944em;"><span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.836em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></div>
+<p><strong>手算例子</strong>：1000 个类别。</p>
+<ul>
+<li>One-Hot：1000 维，每行 1 个非零。</li>
+<li>嵌入 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">e</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">16</span></span></span></span>：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">1000</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">16</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">16000</span></span></span></span> 个参数。</li>
+<li>若用标签编码：1 维，但模型可能把类别 999 当成比 0 大很多。</li>
+<li>目标编码：每个类别存一个统计均值，用 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span></span></span></span> 平滑避免小样本噪声。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>无序类别不能用标签编码做线性模型</strong>：整数大小会引入虚假序关系。</li>
+<li><strong>One-Hot 高维稀疏</strong>：类别多时维度爆炸，内存/计算成本高。</li>
+<li><strong>嵌入可学习</strong>：低维稠密，能表达类别间相似性，适合高基数。</li>
+<li><strong>目标编码易泄漏</strong>：用目标均值编码时，必须用交叉验证/留一法，并加平滑。</li>
+<li><strong>哈希编码有碰撞</strong>：固定维度、无需词表，但不同类别可能映射到同一桶。</li>
+<li><strong>树模型对编码不敏感</strong>：基于阈值的分裂可以用标签编码，但高基数仍易过拟合。</li>
+<li><strong>频率编码</strong>：用出现次数替代类别，简单但丢失类别身份。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>所有类别特征都应该 One-Hot</td>
+<td>高基数会维度爆炸</td>
+<td>高基数用嵌入/哈希/目标编码</td>
+</tr>
+<tr>
+<td>标签编码对线性模型没有影响</td>
+<td>整数大小会被当连续值</td>
+<td>无序类别会引入虚假序关系</td>
+</tr>
+<tr>
+<td>One-Hot 会引入序关系</td>
+<td>它用独立维度，无大小关系</td>
+<td>One-Hot 不引入序关系</td>
+</tr>
+<tr>
+<td>嵌入只适用于文本</td>
+<td>任何离散类别都能嵌入</td>
+<td>高基数类别常用嵌入</td>
+</tr>
+<tr>
+<td>目标编码没有泄漏风险</td>
+<td>用目标均值会泄漏标签</td>
+<td>要用 CV/平滑</td>
+</tr>
+<tr>
+<td>哈希编码没有缺点</td>
+<td>会有碰撞，损失信息</td>
+<td>碰撞需权衡维度</td>
+</tr>
+<tr>
+<td>类别编码不影响模型效果</td>
+<td>编码方式会显著影响</td>
+<td>要按基数/模型选择</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>编码选择</strong>：低基数 One-Hot，高基数嵌入/哈希。</li>
+<li><strong>虚假序关系</strong>：问标签编码对线性模型的问题。</li>
+<li><strong>维度计算</strong>：给类别数、嵌入维度，算参数量。</li>
+<li><strong>目标编码泄漏</strong>：问怎么避免（CV/平滑）。</li>
+<li><strong>哈希碰撞</strong>：问哈希编码的优缺点。</li>
+<li><strong>树模型</strong>：问是否必须 One-Hot。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>为什么标签编码会引入虚假序关系？</strong>
+线性模型把整数当连续值，系数表示「类别每增加 1」的效应；但类别之间没有大小/距离，模型会学出无意义的斜率。树模型基于阈值分裂，受影响较小，但仍可能按整数排序。</p>
+</li>
+<li>
+<p><strong>高基数类别为什么用嵌入？</strong>
+One-Hot 维度等于类别数，百万级类别无法承受；嵌入把每个类别映射到低维稠密向量，参数量 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">∣</span><span class="mord mathnormal" style="margin-right:0.2222em;">V</span><span class="mord">∣</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span> 可控，且能学习类别间相似性（相似类别向量接近）。</p>
+</li>
+<li>
+<p><strong>目标编码怎么防泄漏？</strong>
+用 K 折：每折用其他折的均值编码当前折；或留一法；加平滑 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span></span></span></span> 避免小样本类别噪声。否则当前样本的标签会进入编码，造成泄漏。</p>
+</li>
+<li>
+<p><strong>哈希编码的碰撞怎么处理？</strong>
+增大哈希维度、用多个哈希函数、或对重要类别单独保留。碰撞会损失信息，但哈希编码无需维护词表、支持在线学习，适合流式/大规模场景。</p>
+</li>
+<li>
+<p><strong>频率编码和计数编码有什么区别？</strong>
+频率编码用类别出现频率（比例），计数编码用出现次数；两者都是单维、无序关系，但频率对样本量归一化。它们不表达类别身份，只表达「常见程度」。</p>
+</li>
+<li>
+<p><strong>类别编码和特征交叉怎么配合？</strong>
+高基数类别交叉会爆炸，常用因子分解机（FM）/深度交叉网络（DCN）学习低维交互；或先嵌入再交叉。One-Hot 交叉维度是乘积，不适合高基数。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>100 万用户 ID，嵌入 32 维，参数量是多少？</p>
+<details><summary>答案</summary><div class="details-body"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8974em;vertical-align:-0.0833em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">6</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">32</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">3.2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">7</span></span></span></span></span></span></span></span></span></span></span> 个参数。</div></details>
+</li>
+<li>
+<p>为什么 One-Hot 不适合百万级类别？</p>
+<details><summary>答案</summary><div class="details-body">维度等于类别数，100 万维稀疏向量内存/计算都不可承受。</div></details>
+</li>
+<li>
+<p>目标编码为什么要用交叉验证？</p>
+<details><summary>答案</summary><div class="details-body">用当前样本标签算类别均值会泄漏，CV 保证编码只用其他折的数据。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">2 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 11 日 第 17 题</span><span class="qr-type">多选</span><span class="qr-text">类别特征可用标签编码、One-Hot、稀疏向量、低维嵌入；各有权衡。</span></li><li class="qrow"><span class="qr-no">9 月 11 日 第 10 题</span><span class="qr-type">单选</span><span class="qr-text">类别 Embedding 的输出维通常远小于类别数。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="feature-scaling.html"><small>经典机器学习 上一张</small>← 特征缩放：标准化与归一化</a>
+  <a class="next" href="random-forest.html"><small>经典机器学习 下一张</small>随机森林与 Bagging →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+
+
+</body>
+</html>

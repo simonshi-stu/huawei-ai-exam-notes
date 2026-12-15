@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>稀疏矩阵表示：COO、CSR 与 CSC · AI 学习站</title>
+<meta name="description" content="稀疏矩阵绝大多数元素为 0，只存非零元素及其位置，能大幅省内存和计算。COO 用「行、列、值」三个数组，最直观、适合构造；CSR 按行压缩（行指针 + 列索引 + 值），适合按…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/numerical.html">数值计算</a> <span>/</span> <b>稀疏矩阵表示：COO、CSR 与 CSC</b></nav>
+<h1 class="card-title">稀疏矩阵表示：COO、CSR 与 CSC</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#06b6d4" href="../category/numerical.html">🔢 数值计算</a>
+  <a class="count" href="#exam-qs">考过 <b>1</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=%E7%A8%80%E7%96%8F%E7%9F%A9%E9%98%B5">稀疏矩阵</a><a class="tag" href="../../search.html?q=COO">COO</a><a class="tag" href="../../search.html?q=CSR">CSR</a><a class="tag" href="../../search.html?q=CSC">CSC</a><a class="tag" href="../../search.html?q=%E5%AD%98%E5%82%A8">存储</a><a class="tag" href="../../search.html?q=%E9%9B%B6%E5%85%83%E7%B4%A0">零元素</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>稀疏矩阵绝大多数元素为 0，只存非零元素及其位置，能大幅省内存和计算。COO 用「行、列、值」三个数组，最直观、适合构造；CSR 按行压缩（行指针 + 列索引 + 值），适合按行遍历/矩阵向量乘；CSC 按列压缩，适合按列操作。选择取决于稀疏模式与运算。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<p><img src="assets/sparse-representation/fig1-sparse.svg" alt="稠密、CSR 与 COO 的存储对比" loading="lazy"></p>
+<p>读图要点：</p>
+<ul>
+<li>1000×1000、只有 5000 个非零元的矩阵，稠密存储约 3.9MB。</li>
+<li>CSR 只存非零值、列索引和行偏移，约 43KB；COO 约 59KB。</li>
+<li>稀疏度越高，CSR/COO 相对稠密存储的优势越大。</li>
+<li>CSR 适合按行遍历/矩阵乘，COO 适合构造阶段，转置/切片各有取舍。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>推荐系统</strong>：用户-物品评分矩阵极稀疏。</li>
+<li><strong>图/网络</strong>：邻接矩阵。</li>
+<li><strong>NLP</strong>：词袋/TF-IDF 矩阵。</li>
+<li><strong>科学计算</strong>：有限元/差分矩阵。</li>
+<li><strong>不适用</strong>：稠密矩阵、非零率很高（&gt;20%~30%）时稀疏表示反而更贵。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>表示</th>
+<th>存储</th>
+<th>构造</th>
+<th>遍历</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>稠密</td>
+<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">mn</span></span></span></span></td>
+<td>简单</td>
+<td>快</td>
+</tr>
+<tr>
+<td>COO</td>
+<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">3</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">nn</span><span class="mord mathnormal" style="margin-right:0.044em;">z</span></span></span></span></td>
+<td>最简单</td>
+<td>慢（需排序）</td>
+</tr>
+<tr>
+<td>CSR</td>
+<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">nn</span><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">nn</span><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">m</span></span></span></span></td>
+<td>需转换</td>
+<td>按行快</td>
+</tr>
+<tr>
+<td>CSC</td>
+<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">nn</span><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">nn</span><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">n</span></span></span></span></td>
+<td>需转换</td>
+<td>按列快</td>
+</tr>
+</tbody>
+</table></div>
+<p>非零率低时，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5782em;vertical-align:-0.0391em;"></span><span class="mord mathnormal">nn</span><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≪</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">mn</span></span></span></span>，稀疏表示省几个数量级。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>存储量：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">M</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">COO</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">3</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">nn</span><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">b</span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">M</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">CSR</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">2</span><span class="mord mathnormal">nn</span><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">m</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">b</span></span></span></span></span></div>
+<p><strong>手算例子</strong>：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">1000</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1000</span></span></span></span> 矩阵，非零率 1%。</p>
+<ul>
+<li>稠密：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">6</span></span></span></span></span></span></span></span></span></span></span> 个元素，FP32 约 4MB。</li>
+<li><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">nn</span><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">4</span></span></span></span></span></span></span></span></span></span></span>；COO 三个数组约 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">3</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">4</span></span></span></span></span></span></span></span></span></span></span> 个元素，约 120KB（含索引）。</li>
+<li>CSR 约 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8974em;vertical-align:-0.0833em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">4</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1000</span></span></span></span> 个元素，约 84KB。</li>
+<li>省了约 30~50 倍；非零率越低，差距越大。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>只存非零</strong>：存储与 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">nn</span><span class="mord mathnormal" style="margin-right:0.044em;">z</span></span></span></span> 成正比，不是 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">mn</span></span></span></span>。</li>
+<li><strong>COO 最直观</strong>：适合从数据构造，可重复索引。</li>
+<li><strong>CSR 按行</strong>：行指针+列索引，矩阵向量乘高效。</li>
+<li><strong>CSC 按列</strong>：适合按列访问/列压缩。</li>
+<li><strong>稀疏运算专用</strong>：SpMV、SpGEMM 有专门 kernel。</li>
+<li><strong>非零率高时退化</strong>：稀疏表示可能比稠密更慢/更占空间。</li>
+<li><strong>格式转换有开销</strong>：COO→CSR 需排序/压缩。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>稀疏矩阵存所有元素</td>
+<td>稀疏矩阵绝大多数元素为 0，存全部会浪费内存</td>
+<td>只存非零值和它们的位置，能大幅省空间</td>
+</tr>
+<tr>
+<td>COO 适合按行遍历</td>
+<td>COO 用三元组、没有行偏移，按行遍历要先排序</td>
+<td>CSR 更适合按行遍历和 SpMV</td>
+</tr>
+<tr>
+<td>CSR 和 CSC 完全一样</td>
+<td>CSR 按行压缩、CSC 按列压缩，索引方向不同</td>
+<td>CSR 面向行操作，CSC 面向列操作</td>
+</tr>
+<tr>
+<td>非零率高也用稀疏</td>
+<td>非零率很高时索引开销可能超过省下的零元素</td>
+<td>只有稀疏率足够高时稀疏存储才划算</td>
+</tr>
+<tr>
+<td>稀疏矩阵运算和稠密一样快</td>
+<td>稀疏格式需要间接寻址，规则性差</td>
+<td>稀疏运算要用专用 SpMV/SpGEMM 算法，速度取决于稀疏结构</td>
+</tr>
+<tr>
+<td>稀疏表示不存索引</td>
+<td>必须知道非零值在原矩阵中的位置</td>
+<td>索引（列号/行偏移）本身也占内存</td>
+</tr>
+<tr>
+<td>COO 不能有重复索引</td>
+<td>构造阶段允许重复，求和时再合并</td>
+<td>COO 常有重复三元组，转 CSR 时按坐标累加</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>格式选择</strong>：按行遍历/矩阵乘选 CSR，按列操作选 CSC，构造阶段选 COO。</li>
+<li><strong>存储计算</strong>：CSR 约为 nnz×(值+列索引)+行偏移，COO 约为 nnz×3 个数组。</li>
+<li><strong>SpMV</strong>：CSR 的每行非零元连续，最适合稀疏矩阵向量乘。</li>
+<li><strong>格式转换</strong>：COO→CSR 先按行排序、累加重复项，再写行偏移。</li>
+<li><strong>稀疏率</strong>：非零率低时稀疏表示省内存，非零率高时稠密更划算。</li>
+<li><strong>推荐系统</strong>：用户-物品评分矩阵极稀疏，常用 CSR/COO 存评分，配合隐因子模型。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>COO 为什么适合构造？</strong>
+只需按出现顺序追加 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord mathnormal">i</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0572em;">j</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mclose">)</span></span></span></span>，不用预先知道每行多少非零；允许重复索引，最后求和合并。构造完再转 CSR/CSC 做计算。</p>
+</li>
+<li>
+<p><strong>CSR 的 row_ptr 是什么？</strong>
+长度 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">m</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span> 的数组，<code>row_ptr[i]</code> 是第 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6595em;"></span><span class="mord mathnormal">i</span></span></span></span> 行非零元在 <code>values/col_idx</code> 中的起始位置，<code>row_ptr[i+1]-row_ptr[i]</code> 是该行非零数。最后一个是 nnz。</p>
+</li>
+<li>
+<p><strong>为什么 SpMV 用 CSR 快？</strong>
+按行遍历，列索引连续存储，便于合并访存；每行做点积，缓存友好。CSC 适合按列操作/转置乘法。</p>
+</li>
+<li>
+<p><strong>稀疏矩阵和稀疏性正则有什么区别？</strong>
+稀疏矩阵是存储格式（很多 0）；稀疏性正则（L1）让模型参数变 0。名字相同，概念不同。</p>
+</li>
+<li>
+<p><strong>稀疏矩阵能做 SVD/求逆吗？</strong>
+可以，但会 fill-in（分解产生新非零），稀疏性可能被破坏；常用迭代法（Lanczos、CG）避免显式分解。</p>
+</li>
+<li>
+<p><strong>GPU 上稀疏运算的难点？</strong>
+非零分布不规则，负载不均、访存不合并；需要专用格式（ELL/BSR）和 kernel。稀疏率极高时 GPU 利用率低。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">10000</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">10000</span></span></span></span> 矩阵，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">nn</span><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">6</span></span></span></span></span></span></span></span></span></span></span>，COO 大约存多少个数？</p>
+<details><summary>答案</summary><div class="details-body"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">3</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">6</span></span></span></span></span></span></span></span></span></span></span> 个（行、列、值）。</div></details>
+</li>
+<li>
+<p>CSR 适合什么运算？</p>
+<details><summary>答案</summary><div class="details-body">按行遍历/矩阵向量乘。</div></details>
+</li>
+<li>
+<p>非零率很高时为什么不用稀疏？</p>
+<details><summary>答案</summary><div class="details-body">索引开销大，可能比稠密更慢/更占空间。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">1 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">9 月 23 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">极度稀疏用 COO 三元组只存非零元素。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="condition-number.html"><small>数值计算 上一张</small>← 条件数与病态问题</a>
+  <a class="next" href="matrix-inverse-iteration.html"><small>数值计算 下一张</small>Newton-Schulz 迭代求逆 →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+
+
+</body>
+</html>

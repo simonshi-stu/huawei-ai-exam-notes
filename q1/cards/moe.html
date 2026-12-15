@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>混合专家模型（MoE）与专家并行 · AI 学习站</title>
+<meta name="description" content="MoE 把 FFN 拆成多个「专家」，每个 token 由路由器选 Top-k 个专家计算，再按门控权重加权求和。总参数量可以很大，但每个 token 只激活少数专家，计算量接…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/llm-engineering.html">大模型与工程</a> <span>/</span> <b>混合专家模型（MoE）与专家并行</b></nav>
+<h1 class="card-title">混合专家模型（MoE）与专家并行</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
+  <a class="count" href="#exam-qs">考过 <b>2</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=MoE">MoE</a><a class="tag" href="../../search.html?q=%E4%B8%93%E5%AE%B6%E5%B9%B6%E8%A1%8C">专家并行</a><a class="tag" href="../../search.html?q=%E8%B7%AF%E7%94%B1">路由</a><a class="tag" href="../../search.html?q=Top-k">Top-k</a><a class="tag" href="../../search.html?q=%E8%B4%9F%E8%BD%BD%E5%9D%87%E8%A1%A1">负载均衡</a><a class="tag" href="../../search.html?q=%E7%A8%80%E7%96%8F%E6%BF%80%E6%B4%BB">稀疏激活</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>MoE 把 FFN 拆成多个「专家」，每个 token 由路由器选 Top-k 个专家计算，再按门控权重加权求和。总参数量可以很大，但每个 token 只激活少数专家，计算量接近小模型。专家并行（EP）把不同专家放到不同 GPU 上，总专家数 = 每卡专家数 × 卡数；代价是路由带来的 All-to-All 通信和负载不均。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<p><img src="assets/moe/fig1-load.svg" alt="MoE 的专家负载分布" loading="lazy"></p>
+<p>读图要点：</p>
+<ul>
+<li>蓝柱是均匀路由：8 个专家各承担约 12.5% 的 token。</li>
+<li>红柱是偏斜路由：E1 承担 32%，最少的专家只有 5%，最大/最小负载比约 6.4。</li>
+<li>负载不均会让热门专家成为瓶颈，其余专家闲置。</li>
+<li>训练时通常加负载均衡损失或容量因子，推理时用专家并行把专家分到不同设备。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>扩大参数量而不等比增加计算</strong>：总参数 100B+，每 token 只激活 10B~20B。</li>
+<li><strong>多领域 specialization</strong>：不同专家学不同模式/语言/任务。</li>
+<li><strong>训练/推理成本</strong>：相同算力下，MoE 通常比稠密模型效果更好。</li>
+<li><strong>不适用</strong>：显存受限的端侧（总参数仍要存）、通信带宽差的集群、需要稳定低延迟的场景。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>模型</th>
+<th>总参数</th>
+<th>每 token 激活</th>
+<th>计算</th>
+<th>显存</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>稠密 13B</td>
+<td>13B</td>
+<td>13B</td>
+<td>13B</td>
+<td>26GB (FP16)</td>
+</tr>
+<tr>
+<td>MoE 8×13B</td>
+<td>104B</td>
+<td>~26B (Top-2)</td>
+<td>26B</td>
+<td>208GB</td>
+</tr>
+<tr>
+<td>MoE 64 experts</td>
+<td>很大</td>
+<td>Top-k 少量</td>
+<td>小</td>
+<td>很大</td>
+</tr>
+</tbody>
+</table></div>
+<p>MoE 用「显存换计算」：总参数大、效果好，但每 token 只算一小部分；代价是所有专家都要存。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>门控：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">g</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathrm">softmax</span></span><span class="mopen">(</span><span class="mord"><span class="mord mathrm">TopK</span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">W</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">r</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord mathnormal">x</span><span class="mclose">)</span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.4804em;vertical-align:-1.4304em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.8557em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">∈</span><span class="mord mtight"><span class="mord mathrm mtight">TopK</span></span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.4304em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">g</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0576em;">E</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0576em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal">x</span><span class="mclose">)</span></span></span></span></span></div>
+<p>专家并行总专家数：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">experts</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">per GPU</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">GPU</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></span></div>
+<p><strong>手算例子</strong>：每张 GPU 放 4 个专家，共 8 张 GPU。</p>
+<ul>
+<li>总专家数 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.3669em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">4</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">8</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">32</span></span></span></span>。</li>
+<li>若 Top-2 路由，每个 token 只激活 2 个专家，计算量约为 2 个专家而非 32 个。</li>
+<li>若每专家参数量 1B，总参数 32B，但每 token 只算约 2B（忽略共享层）。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>稀疏激活</strong>：总参数 ≠ 每 token 计算量，Top-k 决定激活量。</li>
+<li><strong>路由器可学习</strong>：门控网络与专家一起训练，决定 token 去哪。</li>
+<li><strong>负载均衡</strong>：不加约束时路由器会偏向少数专家，需要 auxiliary loss/capacity factor。</li>
+<li><strong>专家并行</strong>：专家分布到多卡，路由需要 All-to-All；通信是主要开销。</li>
+<li><strong>容量因子</strong>：每个专家最多处理多少 token，超出会丢弃/溢出，影响质量。</li>
+<li><strong>总参数与显存</strong>：所有专家都要存，显存占用按总参数算，不按激活参数算。</li>
+<li><strong>训练不稳定</strong>：路由离散、负载不均、专家坍塌，需要调参/正则。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MoE 每 token 都过所有专家</td>
+<td>只过 Top-k 个</td>
+<td>稀疏激活，Top-k 路由</td>
+</tr>
+<tr>
+<td>总参数等于每 token 计算量</td>
+<td>计算量只算激活专家</td>
+<td>总参数大、激活参数小</td>
+</tr>
+<tr>
+<td>专家并行总专家数等于每卡专家数</td>
+<td>要乘 GPU 数</td>
+<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">per GPU</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">GPU</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></td>
+</tr>
+<tr>
+<td>MoE 不需要负载均衡</td>
+<td>路由器会偏向少数专家</td>
+<td>需要 auxiliary loss/capacity</td>
+</tr>
+<tr>
+<td>MoE 显存只按激活参数算</td>
+<td>所有专家都要存</td>
+<td>显存按总参数算</td>
+</tr>
+<tr>
+<td>专家越多一定越好</td>
+<td>通信/负载/过拟合问题</td>
+<td>要权衡专家数/k/容量</td>
+</tr>
+<tr>
+<td>MoE 没有通信开销</td>
+<td>路由需要 All-to-All</td>
+<td>专家并行通信是瓶颈</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>总专家数</strong>：每卡专家数 × 卡数（本卡考题）。</li>
+<li><strong>激活参数</strong>：总参数 × Top-k / 专家数（粗略）。</li>
+<li><strong>路由</strong>：问 Top-k、门控、softmax。</li>
+<li><strong>负载均衡</strong>：问 auxiliary loss/capacity factor。</li>
+<li><strong>专家并行</strong>：问 All-to-All 通信、拓扑。</li>
+<li><strong>显存</strong>：问为什么 MoE 显存大。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>MoE 为什么能「大参数、小计算」？</strong>
+总参数是所有专家之和，但每个 token 只被路由到 Top-k 个专家，计算量按激活专家算。这样模型容量（记忆/ specialization）随专家数增长，而每 token 的 FLOPs 只随 k 增长。</p>
+</li>
+<li>
+<p><strong>路由器为什么会负载不均？</strong>
+门控是学习的，早期随机偏好会被放大：被选中的专家得到更多梯度、变得更强，形成「富者愈富」。需要 auxiliary load-balancing loss、capacity factor、噪声路由等。</p>
+</li>
+<li>
+<p><strong>容量因子（capacity factor）是什么？</strong>
+每个专家能处理的 token 数上限 = capacity factor × 平均 token 数。超出部分会被丢弃或走残差，因子太小会丢信息，太大浪费显存/计算。</p>
+</li>
+<li>
+<p><strong>MoE 的训练为什么不稳定？</strong>
+路由是离散选择，梯度通过门控近似传播；负载不均、专家坍塌、容量溢出都会让训练抖动。常用软路由/straight-through、aux loss、梯度裁剪、warmup。</p>
+</li>
+<li>
+<p><strong>MoE 推理的瓶颈是什么？</strong>
+显存（所有专家都要加载）和通信（token 要 All-to-All 到专家所在 GPU）。单机内用 NVLink，跨机要高速 IB；批处理/专家亲和性调度能减少通信。</p>
+</li>
+<li>
+<p><strong>MoE 和模型集成有什么区别？</strong>
+集成是多个完整模型各自预测再平均；MoE 是一个模型内部的路由，专家共享注意力/嵌入，只替换 FFN，且每 token 只走部分专家。MoE 参数效率更高，但不是简单集成。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>16 张 GPU、每卡 8 个专家，总专家数是多少？</p>
+<details><summary>答案</summary><div class="details-body"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">16</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">8</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">128</span></span></span></span>。</div></details>
+</li>
+<li>
+<p>Top-2 路由、32 个专家、每专家 1B 参数，每 token 大约激活多少参数？</p>
+<details><summary>答案</summary><div class="details-body">约 2B（忽略共享层/门控）。</div></details>
+</li>
+<li>
+<p>为什么 MoE 显存占用按总参数算？</p>
+<details><summary>答案</summary><div class="details-body">所有专家都要加载到显存，推理时按路由激活，但存储不能少。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">2 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 11 日 第 4 题</span><span class="qr-type">单选</span><span class="qr-text">专家并行下总专家数 = 每卡专家数 × 卡数 = 4×8=32。</span></li><li class="qrow"><span class="qr-no">8 月 19 日 第 12 题</span><span class="qr-type">单选</span><span class="qr-text">专家并行把不同 experts 放到不同设备。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="pipeline-parallel.html"><small>大模型与工程 上一张</small>← 流水线并行与气泡</a>
+  <a class="next" href="checkpointing-offload.html"><small>大模型与工程 下一张</small>梯度检查点与 ZeRO-Offload →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+
+
+</body>
+</html>

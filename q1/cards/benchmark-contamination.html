@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>评测集污染（Benchmark Contamination） · AI 学习站</title>
+<meta name="description" content="评测集污染是指模型在训练、微调或评测 prompt 中直接或间接见过测试题，导致分数虚高、不能反映真实泛化。常见来源：预训练语料包含公开题库、SFT/偏好数据混入原题或答案、把…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/evaluation.html">模型评估</a> <span>/</span> <b>评测集污染（Benchmark Contamination）</b></nav>
+<h1 class="card-title">评测集污染（Benchmark Contamination）</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#ec4899" href="../category/evaluation.html">📏 模型评估</a>
+  <a class="count" href="#exam-qs">考过 <b>2</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=%E6%95%B0%E6%8D%AE%E6%B1%A1%E6%9F%93">数据污染</a><a class="tag" href="../../search.html?q=%E6%B3%84%E6%BC%8F">泄漏</a><a class="tag" href="../../search.html?q=%E5%9F%BA%E5%87%86%E6%B5%8B%E8%AF%95">基准测试</a><a class="tag" href="../../search.html?q=%E5%8E%BB%E9%87%8D">去重</a><a class="tag" href="../../search.html?q=%E6%B3%9B%E5%8C%96%E8%AF%84%E4%BC%B0">泛化评估</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>评测集污染是指模型在训练、微调或评测 prompt 中直接或间接见过测试题，导致分数虚高、不能反映真实泛化。常见来源：预训练语料包含公开题库、SFT/偏好数据混入原题或答案、把测试样本当 few-shot 示例、反复在测试集上调超参。防污染要靠去重、时间切分、私有/新基准和污染检测。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<div class="mermaid-wrap"><pre class="mermaid">flowchart LR
+  A[公开基准题库] --&gt; B[预训练语料]
+  C[评测集原题/答案] --&gt; D[SFT / 偏好数据]
+  E[测试样本] --&gt; F[Few-Shot Prompt]
+  B --&gt; M[模型]
+  D --&gt; M
+  F --&gt; M
+  M --&gt; S[虚高的评测分数]
+  S --&gt; T[真实场景泛化差]
+</pre></div>
+<p>读图要点：</p>
+<ul>
+<li>三条污染路径：预训练见过、微调见过、评测时把答案放进 prompt。</li>
+<li>污染不一定让模型「背答案」，也可能只是见过相似题，导致分数偏高。</li>
+<li>最终结果是离线分数好、线上泛化差，评估失去意义。</li>
+<li>防线的核心是「测试集对模型完全不可见」，包括训练、微调、prompt、调参。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>模型评测</strong>：确保 benchmark 分数反映真实能力。</li>
+<li><strong>榜单可信度</strong>：公开榜单的题目容易被抓取进训练语料，需要私有保留集。</li>
+<li><strong>数据清洗</strong>：预训练/SFT 前去重，移除与测试集重叠的样本。</li>
+<li><strong>不适用</strong>：内部业务指标（没有公开测试集）污染风险较低，但仍要防止训练/验证时间穿越。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>现象</th>
+<th>可能原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>某个 benchmark 分数异常高</td>
+<td>题目在预训练语料里</td>
+</tr>
+<tr>
+<td>换个同分布新基准分数骤降</td>
+<td>过拟合公开测试集</td>
+</tr>
+<tr>
+<td>模型能背出题目但解释不清</td>
+<td>记忆而非推理</td>
+</tr>
+<tr>
+<td>few-shot 示例用了测试题</td>
+<td>prompt 泄漏</td>
+</tr>
+</tbody>
+</table></div>
+<p>分数高不一定是能力强，尤其当基准是公开、静态、被反复使用的。需要独立的保留集和污染检测。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>常用的 n-gram 重叠检测：对测试样本 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">x</span></span></span></span> 和训练语料 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">c</span></span></span></span>，计算</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathrm">overlap</span></span><span class="mopen">(</span><span class="mord mathnormal">x</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">c</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.363em;vertical-align:-0.936em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.427em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">∣</span><span class="mord"><span class="mord mathrm">ngrams</span></span><span class="mopen">(</span><span class="mord mathnormal">x</span><span class="mclose">)</span><span class="mord">∣</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">∣</span><span class="mord"><span class="mord mathrm">ngrams</span></span><span class="mopen">(</span><span class="mord mathnormal">x</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">∩</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathrm">ngrams</span></span><span class="mopen">(</span><span class="mord mathnormal">c</span><span class="mclose">)</span><span class="mord">∣</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.936em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></div>
+<p>超过阈值（如 0.8）判为污染。也可用 MinHash/SimHash 做大规模近似去重。</p>
+<p><strong>手算例子</strong>：测试题「计算 3 的 5 次方」的 3-gram 集合有 4 个，训练语料里出现了 3 个，重叠率 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">3/4</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.75</span></span></span></span>；阈值 0.8 时未命中，但已很接近，应人工复核。</p>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>污染是信息泄漏</strong>：测试集信息以任何形式进入训练/调参，都会让评估偏乐观。</li>
+<li><strong>不只看原题</strong>：相似题、解析文章、答案讨论都可能让模型「见过」。</li>
+<li><strong>few-shot 也会污染</strong>：把测试样本拼进 prompt，等于把答案给模型。</li>
+<li><strong>反复调参也是泄漏</strong>：在同一测试集上试很多超参，测试集变成了验证集。</li>
+<li><strong>公开静态基准风险最高</strong>：题目在网上流传久了，迟早进入预训练语料。</li>
+<li><strong>检测有局限</strong>：改写、翻译、换数字可以绕过 n-gram 检测。</li>
+<li><strong>根治靠流程</strong>：训练前去重、测试集隔离、私有保留集、时间切分。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>只有把原题放进训练集才算污染</td>
+<td>相似题、解析、few-shot 示例都算</td>
+<td>任何测试信息泄漏都算污染</td>
+</tr>
+<tr>
+<td>调温度不会造成污染，所以没问题</td>
+<td>调温度本身不污染，但用它反复试测试集是泄漏</td>
+<td>测试集不能用于调参</td>
+</tr>
+<tr>
+<td>预训练语料不去重也没关系</td>
+<td>公开题库很可能已被抓取</td>
+<td>预训练前要对测试集去重</td>
+</tr>
+<tr>
+<td>分数高就说明模型没被污染</td>
+<td>污染正是让分数虚高</td>
+<td>要用新基准/私有集交叉验证</td>
+</tr>
+<tr>
+<td>污染只能靠人工发现</td>
+<td>n-gram/MinHash/扰动测试可自动检测</td>
+<td>自动检测 + 人工复核</td>
+</tr>
+<tr>
+<td>换一个新基准就一定没污染</td>
+<td>新基准也可能被爬取</td>
+<td>私有、动态、时间切分更可靠</td>
+</tr>
+<tr>
+<td>few-shot 用测试样本是合理的</td>
+<td>等于把答案告诉模型</td>
+<td>few-shot 示例必须来自训练集</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>污染来源判断</strong>：给几种做法，问哪些会造成污染（本卡考题）。</li>
+<li><strong>检测方法</strong>：问 n-gram 重叠、MinHash、canary 字符串。</li>
+<li><strong>防污染流程</strong>：问训练前去重、测试集隔离、私有保留集。</li>
+<li><strong>分数异常</strong>：给「公开榜高、私有集低」的现象，问原因。</li>
+<li><strong>few-shot 污染</strong>：问示例能否来自测试集。</li>
+<li><strong>时间切分</strong>：问为什么按时间划分训练/测试。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>为什么公开 benchmark 容易被污染？</strong>
+题目、答案、解析在网上公开，爬虫会把它们收进预训练语料；模型越大、语料越广，越可能记住。榜单被反复刷，题目也会出现在博客、GitHub、论文里。</p>
+</li>
+<li>
+<p><strong>n-gram 检测为什么不够？</strong>
+模型可能见过改写版、翻译版、换数字版，n-gram 不重叠但语义相同；反之，常见短语可能误报。需要结合嵌入相似度、扰动测试、人工审查。</p>
+</li>
+<li>
+<p><strong>canary 字符串是什么？</strong>
+在测试集中插入一段随机唯一字符串，如果模型能复述它，说明训练语料包含了测试集。它是污染的直接证据，但只能检测「原样抓取」，不能检测改写。</p>
+</li>
+<li>
+<p><strong>时间切分为什么能防污染？</strong>
+用模型训练截止之后发布的题目做测试，模型不可能在预训练中见过。代价是基准更新慢、题目少，且要确认发布时间。</p>
+</li>
+<li>
+<p><strong>污染对模型比较有什么影响？</strong>
+被污染的模型分数虚高，排名失真；更糟的是，大家会针对公开测试集优化，而不是真实能力。需要私有保留集、动态基准、人工评估多管齐下。</p>
+</li>
+<li>
+<p><strong>SFT 数据混入测试题为什么特别严重？</strong>
+SFT 数据量小、重复多，模型会直接记住答案和格式；测试时几乎原样复现，分数暴涨但没有泛化。SFT 前必须对测试集做严格去重。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>为什么在同一测试集上反复调超参也算污染？</p>
+<details><summary>答案</summary><div class="details-body">测试集信息通过超参选择进入模型，测试集实际上变成了验证集，评估不再独立。</div></details>
+</li>
+<li>
+<p>举两种检测污染的方法。</p>
+<details><summary>答案</summary><div class="details-body">n-gram/MinHash 重叠检测；插入 canary 字符串看模型能否复述；或用训练截止后的新题测试。</div></details>
+</li>
+<li>
+<p>few-shot 示例应该来自哪里？</p>
+<details><summary>答案</summary><div class="details-body">训练集或开发集，绝不能来自测试集。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">2 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 25 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">训练/微调混入评测原题、把测试样本当 few-shot、预训练语料不去重，都会造成污染；调温度不会。</span></li><li class="qrow"><span class="qr-no">11 月 6 日 第 18 题</span><span class="qr-type">多选</span><span class="qr-text">Canary、同义改写、时间切分、哈希比对都能检测/缓解污染；公开评测集反而加重污染。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="cross-validation.html"><small>模型评估 上一张</small>← 交叉验证</a>
+  <a class="next" href="llm-as-judge.html"><small>模型评估 下一张</small>LLM-as-a-Judge 自动评估 →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/mermaid.min.js"></script>
+<script src="../../assets/mermaid-init.js"></script>
+
+</body>
+</html>

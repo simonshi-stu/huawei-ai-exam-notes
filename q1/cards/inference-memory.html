@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>推理显存构成与峰值估算 · AI 学习站</title>
+<meta name="description" content="推理时的峰值显存不等于权重文件大小：除了权重，还要放 KV Cache、中间激活、算子临时 buffer、运行时上下文和并发请求的副本。权重是常量，KV Cache 随上下文长…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/llm-engineering.html">大模型与工程</a> <span>/</span> <b>推理显存构成与峰值估算</b></nav>
+<h1 class="card-title">推理显存构成与峰值估算</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
+  <a class="count" href="#exam-qs">考过 <b>5</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=%E6%8E%A8%E7%90%86%E6%98%BE%E5%AD%98">推理显存</a><a class="tag" href="../../search.html?q=KV%20Cache">KV Cache</a><a class="tag" href="../../search.html?q=%E6%BF%80%E6%B4%BB">激活</a><a class="tag" href="../../search.html?q=%E6%9D%83%E9%87%8D">权重</a><a class="tag" href="../../search.html?q=%E7%AB%AF%E4%BE%A7%E9%83%A8%E7%BD%B2">端侧部署</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>推理时的峰值显存不等于权重文件大小：除了权重，还要放 KV Cache、中间激活、算子临时 buffer、运行时上下文和并发请求的副本。权重是常量，KV Cache 随上下文长度和并发数线性增长，激活随 batch 与序列长度增长；峰值通常出现在长 prompt 的 prefill 或多请求并发时。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<p><img src="assets/inference-memory/fig1-memory.svg" alt="7B 模型 INT8 推理的显存构成" loading="lazy"></p>
+<p>读图要点：</p>
+<ul>
+<li>蓝色是权重：7B 参数 INT8 约 7GB，这是文件大小，也是加载后的大头。</li>
+<li>绿色是 KV Cache：32 层、32 个 KV 头、头维 128、2048 上下文，约 1.07GB；上下文翻倍，它翻倍。</li>
+<li>橙色是中间激活：prefill 时要存每层的中间张量，batch 和序列越长越大。</li>
+<li>紫色/灰色是算子临时 buffer、CUDA 上下文、内存分配器的预留块；它们不显眼，但会让峰值高于「权重 + KV」的估算。</li>
+<li>合计约 10.6GB，8GB 手机直接放不下；12GB 机器也只剩 1GB 多，稍长上下文就 OOM。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>端侧部署</strong>：手机内存 8~16GB，要判断模型能不能跑、能跑多长上下文。</li>
+<li><strong>服务容量规划</strong>：一张 GPU 能放多少并发请求，取决于 KV Cache 而不是权重。</li>
+<li><strong>长上下文</strong>：128K 上下文的 KV Cache 可能比权重还大，必须分页/量化/稀疏化。</li>
+<li><strong>OOM 排查</strong>：知道峰值由哪几块组成，才能定位是权重、KV 还是激活。</li>
+<li><strong>不适用</strong>：训练显存还要加优化器状态、梯度、激活检查点，公式不同。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>组成</th>
+<th>是否随输入增长</th>
+<th>典型占比（7B/2K）</th>
+<th>优化手段</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>权重</td>
+<td>否</td>
+<td>约 66%</td>
+<td>量化、剪枝、蒸馏</td>
+</tr>
+<tr>
+<td>KV Cache</td>
+<td>是（序列×并发）</td>
+<td>约 10%</td>
+<td>PagedAttention、GQA、KV 量化</td>
+</tr>
+<tr>
+<td>激活</td>
+<td>是（batch×序列）</td>
+<td>约 14%</td>
+<td>减小 batch、chunk prefill</td>
+</tr>
+<tr>
+<td>临时 buffer</td>
+<td>是（算子）</td>
+<td>约 6%</td>
+<td>算子融合、内存池</td>
+</tr>
+<tr>
+<td>运行时/上下文</td>
+<td>否</td>
+<td>约 4%</td>
+<td>减少并发、复用 context</td>
+</tr>
+</tbody>
+</table></div>
+<p>只看权重会低估 30%~50%，长上下文时低估更多。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>权重占用：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">M</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">weights</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></span></div>
+<p>KV Cache：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">M</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">KV</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">n</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">layers</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.9503em;vertical-align:-0.367em;"></span><span class="mord"><span class="mord mathnormal">n</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">kv_heads</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.367em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">head</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">L</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">kv</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></span></div>
+<p>系数 2 是 K 和 V 各一份；<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal">L</span></span></span></span> 是序列长度（含已生成 token）。</p>
+<p><strong>手算例子</strong>：7B 参数、INT8（1 字节）、32 层、32 个 KV 头、头维 128、上下文 2048、FP16 KV。</p>
+<ul>
+<li>权重：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">7</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8974em;vertical-align:-0.0833em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">9</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">7</span></span></span></span>GB。</li>
+<li>KV：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">32</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">32</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">128</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2048</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8389em;vertical-align:-0.1944em;"></span><span class="mord">1</span><span class="mord"><span class="mpunct">,</span></span><span class="mord">073</span><span class="mord"><span class="mpunct">,</span></span><span class="mord">741</span><span class="mord"><span class="mpunct">,</span></span><span class="mord">824</span></span></span></span> 字节 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4831em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1.07</span></span></span></span>GB。</li>
+<li>若上下文 8192：KV 变成 4.29GB，总占用超过 12GB。</li>
+<li>若并发 4 路、每路 2048：KV 变成 4.29GB，权重不变。</li>
+<li>若用 GQA，KV 头从 32 降到 8，KV 直接除以 4，变成 0.27GB。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>权重是常量</strong>：加载后不随输入变化，量化位数决定大小。</li>
+<li><strong>KV Cache 随序列线性增长</strong>：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal">L</span></span></span></span> 翻倍，KV 翻倍；这是长上下文的主要瓶颈。</li>
+<li><strong>KV Cache 随并发线性增长</strong>：每个请求一份 KV，并发数直接乘上去。</li>
+<li><strong>GQA/MQA 能大幅降 KV</strong>：KV 头数减少，缓存按比例缩小。</li>
+<li><strong>激活随 batch×序列增长</strong>：prefill 阶段激活最大，decode 阶段较小。</li>
+<li><strong>峰值不等于稳态</strong>：prefill 的临时 buffer、内存分配器的缓存块会让峰值高于平均值。</li>
+<li><strong>碎片会抬高有效占用</strong>：分配器预留、频繁申请释放会造成「看起来没满却分配失败」。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>推理显存就等于权重文件大小</td>
+<td>还有 KV Cache、激活、buffer、上下文</td>
+<td>峰值 = 权重 + KV + 激活 + 临时开销</td>
+</tr>
+<tr>
+<td>KV Cache 大小与上下文长度无关</td>
+<td>它随序列长度线性增长</td>
+<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal">L</span></span></span></span> 翻倍 KV 翻倍</td>
+</tr>
+<tr>
+<td>KV Cache 与并发数无关</td>
+<td>每个请求各有一份 KV</td>
+<td>并发数乘上去</td>
+</tr>
+<tr>
+<td>量化权重会同时缩小 KV Cache</td>
+<td>权重和 KV 是两块独立存储</td>
+<td>要分别量化</td>
+</tr>
+<tr>
+<td>batch 越大显存越低</td>
+<td>batch 越大激活与 KV 越多</td>
+<td>batch 增大显存占用</td>
+</tr>
+<tr>
+<td>显存够就能跑任意长上下文</td>
+<td>还要看峰值、碎片和计算时间</td>
+<td>长上下文需要分页/稀疏/量化</td>
+</tr>
+<tr>
+<td>训练和推理的显存公式一样</td>
+<td>训练还有梯度、优化器状态、激活检查点</td>
+<td>推理没有这些，公式不同</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>峰值归因</strong>：问为什么运行内存高于权重文件，选激活/临时 buffer/并发。</li>
+<li><strong>KV 估算</strong>：给层数、头数、头维、长度、精度，算 KV 大小。</li>
+<li><strong>量化收益</strong>：权重 INT8/INT4 后大小怎么变，KV 是否变。</li>
+<li><strong>并发容量</strong>：给总显存、权重、单请求 KV，算最多几个并发。</li>
+<li><strong>长上下文</strong>：给 128K 上下文，问 KV 是否超过权重。</li>
+<li><strong>优化选择</strong>：OOM 时先改什么（减 batch、PagedAttention、GQA、量化）。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>为什么 KV Cache 要存 K 和 V，不存 Q？</strong>
+Q 只在当前 token 使用一次，算完就丢；K、V 要被后续所有 token 的注意力读取，所以必须缓存。每层、每个 KV 头、每个历史位置都要保留，因此大小随层数、头数、长度线性增长。</p>
+</li>
+<li>
+<p><strong>GQA 为什么能省 KV？</strong>
+MHA 每个 Query 头都有独立的 K/V 头；GQA 让多个 Query 头共享一组 K/V 头（如 32 个 Q 头共享 8 个 KV 头），KV 缓存直接按 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">8/32</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1/4</span></span></span></span> 缩小，精度损失通常很小。MQA 是极端情况，所有 Q 头共享 1 组 KV。</p>
+</li>
+<li>
+<p><strong>PagedAttention 省的是哪部分显存？</strong>
+它不减少 KV 的逻辑大小，而是减少「预留但未使用」的浪费和外部碎片。连续预留按 max_len 分配，利用率可能只有 30%~40%；分页按实际长度分配，利用率接近 100%，同样显存能容纳更多并发。</p>
+</li>
+<li>
+<p><strong>为什么 prefill 的峰值比 decode 高？</strong>
+Prefill 一次处理整段 prompt，序列长度 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal">L</span></span></span></span> 很大，激活和临时矩阵都是 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">L</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span> 量级；decode 每次只处理 1 个 token，虽然要读全部 KV，但中间激活很小。长 prompt 的 prefill 常是显存峰值时刻。</p>
+</li>
+<li>
+<p><strong>端侧部署怎么把 7B 模型塞进手机？</strong>
+权重量化到 INT4（约 3.5GB）、KV 量化/分页、限制上下文（如 2K）、减小 batch、算子融合、使用共享内存池；必要时用 MoE 或蒸馏的小模型。仅量化权重不够，KV 和激活也要管。</p>
+</li>
+<li>
+<p><strong>显存碎片为什么会让「总量够」却 OOM？</strong>
+分配器需要连续块；频繁申请不同大小的张量会留下许多小空洞，最大连续块小于请求量时就失败。PagedAttention、内存池、预分配、统一块大小都能缓解。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>13B 模型 FP16 权重占多少？INT8 呢？</p>
+<details><summary>答案</summary><div class="details-body">FP16：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">13</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">26</span></span></span></span>GB；INT8：13GB。</div></details>
+</li>
+<li>
+<p>24 层、8 个 KV 头、头维 128、上下文 4096、FP16 KV，单请求 KV 多大？</p>
+<details><summary>答案</summary><div class="details-body"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">24</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">8</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">128</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">4096</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8389em;vertical-align:-0.1944em;"></span><span class="mord">402</span><span class="mord"><span class="mpunct">,</span></span><span class="mord">653</span><span class="mord"><span class="mpunct">,</span></span><span class="mord">184</span></span></span></span> 字节 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4831em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.40</span></span></span></span>GB。</div></details>
+</li>
+<li>
+<p>为什么量化权重后仍可能 OOM？</p>
+<details><summary>答案</summary><div class="details-body">KV Cache、激活、临时 buffer 没被量化，长上下文或高并发时它们可能超过权重。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">5 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 6 日 第 9 题</span><span class="qr-type">单选</span><span class="qr-text"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">128</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">8</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">64</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">262144</span></span></span></span> 字节，约 256KB。</span></li><li class="qrow"><span class="qr-no">9 月 9 日 第 11 题</span><span class="qr-type">单选</span><span class="qr-text">缩短 max_new_tokens 直接减少 KV Cache 增长，缓解 OOM。</span></li><li class="qrow"><span class="qr-no">9 月 9 日 第 17 题</span><span class="qr-type">多选</span><span class="qr-text">推理显存来自权重、KV Cache、激活峰值和高并发上下文；不存梯度。</span></li><li class="qrow"><span class="qr-no">8 月 19 日 第 18 题</span><span class="qr-type">多选</span><span class="qr-text">PagedAttention、INT8 KV、滑动窗口都能省显存；重计算不缩 KV Cache。</span></li><li class="qrow"><span class="qr-no">8 月 5 日 第 13 题</span><span class="qr-type">单选</span><span class="qr-text">推理峰值内存 = 权重 + KV Cache + 中间激活/临时 buffer + 多请求并发，远高于权重文件。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="decoding-strategies.html"><small>大模型与工程 上一张</small>← 解码策略：贪心、束搜索、Top-k 与 Top-p</a>
+  <a class="next" href="agent-basics.html"><small>大模型与工程 下一张</small>LLM Agent：ReAct、规划与工具调用 →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+
+
+</body>
+</html>

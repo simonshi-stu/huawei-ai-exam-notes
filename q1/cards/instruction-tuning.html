@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>指令微调（SFT）与损失掩码 · AI 学习站</title>
+<meta name="description" content="指令微调（SFT）是在「指令 + 回答」数据上继续做下一 token 预测，让预训练模型学会按指令作答。关键实现有两点：全程用因果掩码防止看未来；损失只算助手回复的 token…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/llm-engineering.html">大模型与工程</a> <span>/</span> <b>指令微调（SFT）与损失掩码</b></nav>
+<h1 class="card-title">指令微调（SFT）与损失掩码</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
+  <a class="count" href="#exam-qs">考过 <b>4</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=SFT">SFT</a><a class="tag" href="../../search.html?q=%E6%8C%87%E4%BB%A4%E5%BE%AE%E8%B0%83">指令微调</a><a class="tag" href="../../search.html?q=%E6%8D%9F%E5%A4%B1%E6%8E%A9%E7%A0%81">损失掩码</a><a class="tag" href="../../search.html?q=%E5%9B%A0%E6%9E%9C%E6%8E%A9%E7%A0%81">因果掩码</a><a class="tag" href="../../search.html?q=%E5%A4%9A%E8%BD%AE%E5%AF%B9%E8%AF%9D">多轮对话</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>指令微调（SFT）是在「指令 + 回答」数据上继续做下一 token 预测，让预训练模型学会按指令作答。关键实现有两点：全程用因果掩码防止看未来；损失只算助手回复的 token，用户指令的标签设为 -100（忽略）。多轮对话把各轮拼成一个序列，仍然是「只看左边、只学助手」。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<p><img src="assets/instruction-tuning/fig1-data.svg" alt="指令微调的数据量—准确率曲线" loading="lazy"></p>
+<p>读图要点：</p>
+<ul>
+<li>横轴是指令样本数，纵轴是下游任务准确率。</li>
+<li>前 1 万条提升最快，2 万条后曲线明显变平。</li>
+<li>数据到一定规模后，边际收益下降，质量/多样性比单纯增量更重要。</li>
+<li>指令微调不扩大模型参数，目标是让模型学会遵循指令的格式与行为。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>指令跟随</strong>：把预训练的语言能力对齐到「回答问题、执行任务」。</li>
+<li><strong>格式/风格</strong>：教模型输出 JSON、Markdown、特定语气。</li>
+<li><strong>多轮对话</strong>：让模型记住上下文、正确接续。</li>
+<li><strong>领域适配</strong>：医疗、法律、代码的指令数据。</li>
+<li><strong>不适用</strong>：需要新知识（用 RAG/继续预训练）、需要偏好对齐（用 RLHF/DPO）。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>做法</th>
+<th>损失位置</th>
+<th>效果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>全序列算损失</td>
+<td>Q 和 R 都算</td>
+<td>模型学习生成用户问题，浪费容量</td>
+</tr>
+<tr>
+<td>只算 R</td>
+<td>助手回复</td>
+<td>专注学习「如何回答」</td>
+</tr>
+<tr>
+<td>只算 Q</td>
+<td>用户指令</td>
+<td>方向反了，学不到回答</td>
+</tr>
+<tr>
+<td>掩码 + 因果</td>
+<td>R + 只看左边</td>
+<td>标准 SFT 做法</td>
+</tr>
+</tbody>
+</table></div>
+<p>对全序列算损失不是完全不能用（T5 等模型也这样做），但对齐场景下「只学助手」更符合目标，也能避免模型模仿用户的错误/噪声。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>SFT 的损失：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathcal">L</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.3717em;vertical-align:-1.3217em;"></span><span class="mord">−</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.8557em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span><span class="mrel mtight">∈</span><span class="mord mathcal mtight">R</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.3217em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">lo<span style="margin-right:0.0139em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">θ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∣</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mrel mtight">&lt;</span><span class="mord mathnormal mtight">t</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1774em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">x</span><span class="mclose">)</span></span></span></span></span></div>
+<p>其中 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathcal">R</span></span></span></span> 是助手回复的 token 位置集合，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">x</span></span></span></span> 是用户指令。标签：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord text"><span class="mord">label</span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:3em;vertical-align:-1.25em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size4">{</span></span><span class="mord"><span class="mtable"><span class="col-align-l"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.69em;"><span style="top:-3.69em;"><span class="pstrut" style="height:3.008em;"></span><span class="mord"><span class="mord">−</span><span class="mord">100</span><span class="mpunct">,</span></span></span><span style="top:-2.25em;"><span class="pstrut" style="height:3.008em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.19em;"><span></span></span></span></span></span><span class="arraycolsep" style="width:1em;"></span><span class="col-align-l"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.69em;"><span style="top:-3.69em;"><span class="pstrut" style="height:3.008em;"></span><span class="mord"><span class="mord mathnormal">t</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∈</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mord mathcal">Q</span></span></span><span style="top:-2.25em;"><span class="pstrut" style="height:3.008em;"></span><span class="mord"><span class="mord mathnormal">t</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∈</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mord mathcal">R</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.19em;"><span></span></span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></div>
+<p><strong>手算例子</strong>：序列 <code>[Q1(3 tok), R1(4 tok), Q2(3 tok), R2(5 tok)]</code>，总长 15。</p>
+<ul>
+<li>参与损失的 token 数 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.3669em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">4</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">5</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">9</span></span></span></span>，其余 6 个是 -100。</li>
+<li>若平均负对数似然为 0.8，则损失 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.3669em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">9</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">0.8/9</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.8</span></span></span></span>（按有效 token 平均）。</li>
+<li>因果掩码下，R1 的第 2 个 token 能看 Q1 和 R1 的第 1 个 token，不能看 R1 后面的 token，也不能看 Q2/R2。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>因果掩码</strong>：自回归训练全程使用，位置 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span></span></span></span> 只能看 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7719em;vertical-align:-0.136em;"></span><span class="mrel">≤</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span></span></span></span>。</li>
+<li><strong>损失掩码</strong>：用户 token 标签 -100，不参与梯度。</li>
+<li><strong>标签平移</strong>：输入是 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mrel mtight">&lt;</span><span class="mord mathnormal mtight">t</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1774em;"><span></span></span></span></span></span></span></span></span></span>，预测 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>，实现时通常把 labels 左移一位。</li>
+<li><strong>多轮拼接</strong>：各轮按时间顺序拼成一个序列，轮间不需要额外分隔符（chat template 会加）。</li>
+<li><strong>padding 掩码</strong>：batch 内 padding token 也要忽略，否则会学 padding。</li>
+<li><strong>packing</strong>：把多条短样本拼进一个长序列时，要用块对角掩码防止跨样本注意力。</li>
+<li><strong>与预训练的区别</strong>：预训练对全部 token 算损失，SFT 只对回复算，且数据量小得多。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SFT 对用户指令和助手回复都算损失</td>
+<td>对齐目标是学回答，不是学提问</td>
+<td>只对助手回复算损失</td>
+</tr>
+<tr>
+<td>SFT 可以用双向注意力</td>
+<td>自回归生成必须因果掩码</td>
+<td>全程因果掩码</td>
+</tr>
+<tr>
+<td>多轮对话轮次之间可以用全注意力</td>
+<td>会看到后续轮次，造成泄漏</td>
+<td>轮次之间也保持因果</td>
+</tr>
+<tr>
+<td>用户 token 的 -100 表示 padding</td>
+<td>-100 是忽略标签的约定，不是 padding id</td>
+<td>padding 用 attention mask 单独处理</td>
+</tr>
+<tr>
+<td>SFT 能注入新知识</td>
+<td>数据量小，主要是行为对齐</td>
+<td>新知识用继续预训练/RAG</td>
+</tr>
+<tr>
+<td>SFT 的损失越大说明模型越差</td>
+<td>损失依赖数据难度和 token 数</td>
+<td>要结合任务指标评估</td>
+</tr>
+<tr>
+<td>packing 不需要额外掩码</td>
+<td>跨样本注意力会泄漏</td>
+<td>用块对角/样本内掩码</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>掩码判断</strong>：问 SFT 的 attention mask 和 labels 怎么设。</li>
+<li><strong>损失位置</strong>：问哪些 token 参与损失（只 R）。</li>
+<li><strong>多轮对话</strong>：问轮次之间能否互相注意。</li>
+<li><strong>标签平移</strong>：问输入/标签错一位的原因。</li>
+<li><strong>packing</strong>：问多条样本拼一起要注意什么。</li>
+<li><strong>与预训练对比</strong>：问损失范围、数据量、目标。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>为什么用户 token 要设 -100 而不是 0？</strong>
+-100 是 PyTorch <code>CrossEntropyLoss</code> 的 <code>ignore_index</code> 默认值，表示该位置不参与损失；0 是真实的 token id，会被当成「预测 token 0」来训练。用 -100 才能明确忽略。</p>
+</li>
+<li>
+<p><strong>多轮对话中，模型需要看到用户的问题吗？</strong>
+需要，作为条件（context），但不需要预测它。因果掩码让助手回复能注意用户问题，损失掩码让用户问题不产生梯度，两者分工不同。</p>
+</li>
+<li>
+<p><strong>SFT 和继续预训练有什么区别？</strong>
+继续预训练用大规模无标注文本，对全部 token 做语言建模，注入领域知识；SFT 用少量指令-回答对，只对回答算损失，教模型「怎么按指令做事」。前者学知识，后者学行为。</p>
+</li>
+<li>
+<p><strong>packing 为什么会泄漏？</strong>
+把多条样本拼成一个长序列后，若只用普通因果掩码，后一条样本的 token 能看到前一条样本的内容。需要块对角掩码（每条样本只能看自己）或按样本重置位置编码。</p>
+</li>
+<li>
+<p><strong>SFT 数据质量为什么比数量重要？</strong>
+SFT 数据量通常几万到几十万条，模型很容易记住风格和错误。低质量/重复/矛盾的数据会被直接模仿，导致幻觉、格式错误。清洗、去重、多样性比堆量更关键。</p>
+</li>
+<li>
+<p><strong>SFT 之后为什么还要 RLHF/DPO？</strong>
+SFT 只教「像人一样回答」，但不区分好坏；RLHF/DPO 用偏好数据进一步优化「哪个回答更好」，提升有用性、无害性。SFT 是打底，偏好优化是对齐。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>SFT 序列 <code>[Q(2), R(3)]</code>，哪些位置参与损失？</p>
+<details><summary>答案</summary><div class="details-body">R 的 3 个 token；Q 的 2 个设 -100。</div></details>
+</li>
+<li>
+<p>为什么 SFT 的 attention mask 不能双向？</p>
+<details><summary>答案</summary><div class="details-body">自回归生成要求位置 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span></span></span></span> 只能看 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7719em;vertical-align:-0.136em;"></span><span class="mrel">≤</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span></span></span></span>，双向会让模型在训练时看到答案后面的 token。</div></details>
+</li>
+<li>
+<p>packing 多条样本时要注意什么？</p>
+<details><summary>答案</summary><div class="details-body">用块对角/样本内掩码，防止后一条样本注意前一条；同时正确处理位置编码和损失掩码。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">4 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 25 日 第 7 题</span><span class="qr-type">单选</span><span class="qr-text">SFT 用因果掩码防止看未来，只在助手回复 R1、R2 上算损失，用户 token 标 -100。</span></li><li class="qrow"><span class="qr-no">10 月 20 日 第 8 题</span><span class="qr-type">单选</span><span class="qr-text">拒绝式开头是语料分布学来的，不是数值问题。</span></li><li class="qrow"><span class="qr-no">9 月 10 日 第 1 题</span><span class="qr-type">单选</span><span class="qr-text">GPT 类 decoder-only 模型下游适配用前缀+自回归生成微调。</span></li><li class="qrow"><span class="qr-no">9 月 4 日 第 7 题</span><span class="qr-type">单选</span><span class="qr-text">指令微调让模型理解并执行指令。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="emergent-abilities.html"><small>大模型与工程 上一张</small>← 涌现能力（Emergent Abilities）</a>
+  <a class="next" href="lora.html"><small>大模型与工程 下一张</small>LoRA 低秩适配 →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+
+
+</body>
+</html>

@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>注意力变体：MHA、MQA、GQA 与 MLA · AI 学习站</title>
+<meta name="description" content="标准多头注意力（MHA）每个 Query 头都有独立的 K/V 头，KV Cache 最大。MQA 让所有 Query 头共享 1 组 K/V，KV 最小但精度可能下降；GQA…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/architectures.html">网络结构</a> <span>/</span> <b>注意力变体：MHA、MQA、GQA 与 MLA</b></nav>
+<h1 class="card-title">注意力变体：MHA、MQA、GQA 与 MLA</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#6366f1" href="../category/architectures.html">🏗️ 网络结构</a>
+  <a class="count" href="#exam-qs">考过 <b>4</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=MHA">MHA</a><a class="tag" href="../../search.html?q=MQA">MQA</a><a class="tag" href="../../search.html?q=GQA">GQA</a><a class="tag" href="../../search.html?q=MLA">MLA</a><a class="tag" href="../../search.html?q=KV%20Cache">KV Cache</a><a class="tag" href="../../search.html?q=%E6%8E%A8%E7%90%86%E4%BC%98%E5%8C%96">推理优化</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>标准多头注意力（MHA）每个 Query 头都有独立的 K/V 头，KV Cache 最大。MQA 让所有 Query 头共享 1 组 K/V，KV 最小但精度可能下降；GQA 折中，多个 Query 头共享一组 K/V（如 32 个 Q 头共享 8 组）；MLA 用低维隐向量联合压缩 K/V，推理时只缓存 latent，进一步降低显存。它们的核心都是「减少 KV Cache 的重复存储」，因为 decode 是访存受限。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<p><img src="assets/attention-variants/fig1-kv.svg" alt="不同注意力变体的 KV Cache 大小" loading="lazy"></p>
+<p>读图要点：</p>
+<ul>
+<li>32 层、4096 上下文、FP16、32 个 Q 头、头维 128：MHA 的 KV Cache 约 2.15GB。</li>
+<li>GQA 8 组 KV 头降到 0.54GB（约 1/4）；MQA 1 组降到 0.07GB（约 1/32）。</li>
+<li>MLA 只存 576 维 latent（512 压缩 + 64 RoPE），约 0.30GB，比 GQA 还小。</li>
+<li>显存下降直接提升并发/长上下文能力；代价是表达能力/实现复杂度不同。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>长上下文推理</strong>：KV Cache 随长度线性增长，MHA 很快吃满显存。</li>
+<li><strong>高并发服务</strong>：每请求一份 KV，GQA/MLA 能让同样显存服务更多请求。</li>
+<li><strong>端侧/边缘</strong>：显存和带宽受限，MQA/GQA 更友好。</li>
+<li><strong>不适用</strong>：训练时 KV Cache 不是瓶颈（激活/梯度为主），但仍影响推理部署。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>变体</th>
+<th>K/V 头数</th>
+<th>KV Cache</th>
+<th>精度</th>
+<th>实现</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MHA</td>
+<td>= Q 头数</td>
+<td>最大</td>
+<td>最好</td>
+<td>简单</td>
+</tr>
+<tr>
+<td>GQA</td>
+<td>分组（如 8）</td>
+<td>1/4</td>
+<td>接近 MHA</td>
+<td>中等</td>
+</tr>
+<tr>
+<td>MQA</td>
+<td>1</td>
+<td>1/32</td>
+<td>可能下降</td>
+<td>简单</td>
+</tr>
+<tr>
+<td>MLA</td>
+<td>latent 压缩</td>
+<td>很小</td>
+<td>接近/更好</td>
+<td>复杂</td>
+</tr>
+</tbody>
+</table></div>
+<p>GQA 是当前主流折中（LLaMA-2/3 等），MLA 在 DeepSeek-V2/V3 中使用，MQA 在 PaLM 等模型中使用。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>KV Cache：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">M</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">KV</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">n</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">layers</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.9503em;vertical-align:-0.367em;"></span><span class="mord"><span class="mord mathnormal">n</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">kv_heads</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.367em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">head</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">L</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">b</span></span></span></span></span></div>
+<p><strong>手算例子</strong>：32 层、32 个 Q 头、头维 128、4096 上下文、FP16。</p>
+<ul>
+<li>MHA（32 KV 头）：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">32</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">32</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">128</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">4096</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2.147</span></span></span></span>GB。</li>
+<li>GQA（8 KV 头）：除以 4，得 0.537GB。</li>
+<li>MQA（1 KV 头）：除以 32，得 0.067GB。</li>
+<li>MLA（latent 576）：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">32</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">576</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">4096</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.302</span></span></span></span>GB。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>KV 头越少，缓存越小</strong>：GQA/MQA 按比例减少 KV 头数。</li>
+<li><strong>GQA 是精度与显存的折中</strong>：分组数可调（如 8），通常接近 MHA。</li>
+<li><strong>MQA 极致省显存</strong>：所有 Q 头共享一组 KV，可能损失表达能力。</li>
+<li><strong>MLA 压缩的是 K/V 的表示</strong>：缓存低维 latent，使用时投影回多头。</li>
+<li><strong>decode 受益最大</strong>：decode 每步读 KV，缓存小直接提升速度/并发。</li>
+<li><strong>训练仍需完整 K/V 计算</strong>：变体主要改变缓存/投影方式，不改变注意力数学。</li>
+<li><strong>实现复杂度</strong>：GQA/MLA 需要专门 kernel，MQA 最简单。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GQA 是把 Query 头合并</td>
+<td>它共享 K/V 头，Query 头仍独立</td>
+<td>多个 Q 头共享一组 K/V</td>
+</tr>
+<tr>
+<td>MQA 的 KV Cache 比 MHA 大</td>
+<td>它只有 1 组 KV</td>
+<td>MQA 最小</td>
+</tr>
+<tr>
+<td>MLA 去掉了 V 矩阵</td>
+<td>它仍需要 V，只是压缩表示</td>
+<td>MLA 压缩 K/V 到 latent</td>
+</tr>
+<tr>
+<td>注意力变体只影响训练</td>
+<td>主要收益在推理 KV Cache</td>
+<td>推理 decode 受益最大</td>
+</tr>
+<tr>
+<td>GQA 一定损失精度</td>
+<td>通常接近 MHA</td>
+<td>分组数可调，精度损失小</td>
+</tr>
+<tr>
+<td>KV Cache 与头数无关</td>
+<td>它与 KV 头数成正比</td>
+<td>头数越少缓存越小</td>
+</tr>
+<tr>
+<td>MLA 是滑动窗口注意力</td>
+<td>它是低维压缩，不是稀疏窗口</td>
+<td>MLA 用 latent 压缩 K/V</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>KV 计算</strong>：给层数、头数、头维、长度，算缓存。</li>
+<li><strong>变体比较</strong>：问 MHA/GQA/MQA/MLA 的 KV 大小与精度。</li>
+<li><strong>MLA 原理</strong>：问压缩 latent、RoPE 部分。</li>
+<li><strong>场景选择</strong>：长上下文/高并发选 GQA/MLA。</li>
+<li><strong>与 PagedAttention 区别</strong>：一个改头数/表示，一个改分配。</li>
+<li><strong>训练/推理差异</strong>：问变体主要优化哪个阶段。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>GQA 为什么能做到接近 MHA 的精度？</strong>
+多个 Query 头共享 K/V，但它们仍可以学习不同的查询模式；共享的 K/V 提供了共同的特征子空间，参数量减少但表达力损失有限。分组数越多越接近 MHA，越少越接近 MQA。</p>
+</li>
+<li>
+<p><strong>MLA 的压缩是怎么做的？</strong>
+把 K/V 投影到一个低维 latent（如 512 维），缓存 latent 而不是完整多头 K/V；推理时用上投影矩阵恢复 K/V。RoPE 部分单独保留少量维度，避免位置信息被压缩破坏。</p>
+</li>
+<li>
+<p><strong>为什么 decode 对 KV Cache 这么敏感？</strong>
+decode 每生成一个 token 都要读全部历史 K/V，但计算量很小，是典型访存受限。KV 减半，读取带宽减半，速度/并发直接提升。</p>
+</li>
+<li>
+<p><strong>MQA 为什么可能损失精度？</strong>
+所有 Q 头共享同一组 K/V，不同头无法再关注不同的键值子空间，表达能力受限；训练时可以通过更多层/参数补偿，但小模型上可能明显。</p>
+</li>
+<li>
+<p><strong>GQA 和 PagedAttention 能一起用吗？</strong>
+能。GQA 减少 KV 的逻辑大小，PagedAttention 优化 KV 的物理分配；vLLM 同时支持两者。一个省「量」，一个省「碎片」。</p>
+</li>
+<li>
+<p><strong>MLA 适合所有模型吗？</strong>
+不一定。它需要额外的压缩/投影矩阵和专门 kernel，训练/实现复杂；对短上下文或小模型，收益可能不如 GQA 直接。DeepSeek 在大模型上验证了它的性价比。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>32 层、8 个 KV 头、头维 128、4096 上下文、FP16，KV 多大？</p>
+<details><summary>答案</summary><div class="details-body"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">32</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">8</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">128</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">4096</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.537</span></span></span></span>GB。</div></details>
+</li>
+<li>
+<p>GQA 和 MQA 的主要区别？</p>
+<details><summary>答案</summary><div class="details-body">GQA 多个 Q 头共享一组 KV（分组），MQA 所有 Q 头共享一组 KV。</div></details>
+</li>
+<li>
+<p>为什么 MLA 只缓存 latent 就能省显存？</p>
+<details><summary>答案</summary><div class="details-body">latent 维度远小于多头 K/V 的总维度，使用时再投影恢复。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">4 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 11 日 第 13 题</span><span class="qr-type">单选</span><span class="qr-text">MLA 用低维隐向量联合压缩 K/V，显著降低 KV Cache。</span></li><li class="qrow"><span class="qr-no">10 月 23 日 第 18 题</span><span class="qr-type">多选</span><span class="qr-text">GQA 省 KV 不省 QKᵀ FLOPs；MQA 的 KV 是 GQA 的 1/4、MHA 的 1/32；缩放使方差归一。</span></li><li class="qrow"><span class="qr-no">10 月 22 日 第 11 题</span><span class="qr-type">单选</span><span class="qr-text">GQA 中多个 Query 头共享一组 K/V。</span></li><li class="qrow"><span class="qr-no">9 月 8 日 第 11 题</span><span class="qr-type">单选</span><span class="qr-text">GQA 让多组 Q 头共享 K/V，头数介于 MHA 与 MQA。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="video-multimodal-tokens.html"><small>网络结构 上一张</small>← 视频理解模型中的视觉 Token</a>
+  <a class="next" href="positional-encoding.html"><small>网络结构 下一张</small>位置编码（Positional Encoding） →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+
+
+</body>
+</html>

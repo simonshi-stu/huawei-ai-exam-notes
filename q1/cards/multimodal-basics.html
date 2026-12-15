@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多模态任务与视觉-语言模型 · AI 学习站</title>
+<meta name="description" content="多模态模型把图像、文本、音频等不同模态映射到可交互的表示空间。VQA 是「图像 + 文本问题 → 文本答案」；图文检索是「双塔编码 + 对比学习」；图像描述是「图像 → 文本」…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/architectures.html">网络结构</a> <span>/</span> <b>多模态任务与视觉-语言模型</b></nav>
+<h1 class="card-title">多模态任务与视觉-语言模型</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#6366f1" href="../category/architectures.html">🏗️ 网络结构</a>
+  <a class="count" href="#exam-qs">考过 <b>6</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=%E5%A4%9A%E6%A8%A1%E6%80%81">多模态</a><a class="tag" href="../../search.html?q=VQA">VQA</a><a class="tag" href="../../search.html?q=CLIP">CLIP</a><a class="tag" href="../../search.html?q=%E8%B7%A8%E6%A8%A1%E6%80%81%E5%AF%B9%E9%BD%90">跨模态对齐</a><a class="tag" href="../../search.html?q=Connector">Connector</a><a class="tag" href="../../search.html?q=%E8%A7%86%E8%A7%89%E7%BC%96%E7%A0%81%E5%99%A8">视觉编码器</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>多模态模型把图像、文本、音频等不同模态映射到可交互的表示空间。VQA 是「图像 + 文本问题 → 文本答案」；图文检索是「双塔编码 + 对比学习」；图像描述是「图像 → 文本」。典型结构是视觉编码器（ViT/CLIP）输出视觉 token，经 Connector（MLP/Q-Former）接入 LLM，再由 LLM 生成文本。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<p><img src="assets/multimodal-basics/fig1-alignment.svg" alt="匹配与不匹配图文对的相似度" loading="lazy"></p>
+<p>读图要点：</p>
+<ul>
+<li>绿线是匹配图文对的余弦相似度分布，集中在 0.75 附近。</li>
+<li>红线是不匹配对的分布，集中在 0.1 附近。</li>
+<li>对比学习把匹配对拉近、不匹配对推远，从而对齐视觉与语言空间。</li>
+<li>两条分布重叠越少，检索/匹配任务越容易。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>VQA</strong>：图像 + 问题 → 答案，考视觉理解、常识、OCR、计数。</li>
+<li><strong>图像描述/视频摘要</strong>：图像/视频 → 自然语言。</li>
+<li><strong>文生图/图生文</strong>：跨模态生成，如扩散模型 + 文本编码器。</li>
+<li><strong>跨模态检索</strong>：以文搜图、以图搜文，电商、素材库。</li>
+<li><strong>文档理解</strong>：扫描件 + 问题 → 结构化答案。</li>
+<li><strong>不适用</strong>：纯文本任务不需要视觉编码器；需要像素级输出的任务（分割、深度）要用专用头。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>输入</th>
+<th>输出</th>
+<th>擅长</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>纯文本 LLM</td>
+<td>文本</td>
+<td>文本</td>
+<td>语言推理、知识问答</td>
+</tr>
+<tr>
+<td>CNN 图像分类</td>
+<td>图像</td>
+<td>类别</td>
+<td>固定类别识别</td>
+</tr>
+<tr>
+<td>双塔 CLIP</td>
+<td>图像/文本</td>
+<td>相似度</td>
+<td>检索、零样本分类</td>
+</tr>
+<tr>
+<td>生成式 VLM</td>
+<td>图像+文本</td>
+<td>文本</td>
+<td>开放域 VQA、描述、推理</td>
+</tr>
+</tbody>
+</table></div>
+<p>生成式 VLM 的优势是「用语言模型做推理和表达」，能把视觉内容纳入通用的语言接口；代价是视觉 token 占用上下文、细粒度空间信息容易丢失。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>对比学习（CLIP）的 InfoNCE 损失：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathcal">L</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:3.1354em;vertical-align:-1.307em;"></span><span class="mord">−</span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.8283em;"><span style="top:-1.8723em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span><span style="top:-4.3em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.109em;">N</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.2777em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">lo<span style="margin-right:0.0139em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.427em;"><span style="top:-2.1288em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.9812em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.2029em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.109em;">N</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.4358em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">exp</span><span class="mopen">(</span><span class="mord"><span class="mord mathrm">sim</span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">t</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mord">/</span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="mclose">)</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mop">exp</span><span class="mopen">(</span><span class="mord"><span class="mord mathrm">sim</span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">t</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mord">/</span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="mclose">)</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.307em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></div>
+<p>其中 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6679em;"></span><span class="mord"><span class="mord mathrm">sim</span></span></span></span></span> 通常是余弦相似度，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span></span></span></span> 是温度。分母里的负样本让匹配对相似度升高、非匹配对降低。</p>
+<p>视觉 token 数：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3175em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">vis</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.0463em;vertical-align:-0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">P</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0813em;">H</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.0463em;vertical-align:-0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">P</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">W</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></div>
+<p><strong>手算例子</strong>：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">224</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">224</span></span></span></span> 图像、patch 16，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3175em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">vis</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">14</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">14</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">196</span></span></span></span>；若用 2×2 池化压到 49 个 token，再经 MLP 投到 LLM 维度 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">4096</span></span></span></span>。若 batch 有 32 张图，视觉 token 总数 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">32</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">196</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">6272</span></span></span></span>，需要和文本 token 一起放进上下文。</p>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>模态对齐</strong>：对比学习把匹配的图像-文本拉近、非匹配推远，得到共享语义空间。</li>
+<li><strong>Connector 决定信息流</strong>：MLP 简单直接，Q-Former 用少量 query 压缩，Perceiver 用交叉注意力。</li>
+<li><strong>视觉 token 占用上下文</strong>：图像越多、分辨率越高，token 越多，文本预算越少。</li>
+<li><strong>视觉编码器通常冻结或轻量微调</strong>：训练成本集中在 Connector 和 LLM。</li>
+<li><strong>VQA 是生成任务</strong>：输出文本答案，可以是单词、短语或句子，不一定是固定类别。</li>
+<li><strong>检索与生成是两条路线</strong>：检索用双塔相似度，生成用编码器 + LLM。</li>
+<li><strong>模态鸿沟</strong>：图像和文本的表示分布不同，需要投影层/对齐损失来弥合。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>VQA 的输入只有图像</td>
+<td>VQA 必须同时有图像和问题</td>
+<td>输入是图像 + 文本问题，输出文本答案</td>
+</tr>
+<tr>
+<td>VQA 的输出是图像</td>
+<td>输出是文本答案</td>
+<td>文生图才是图像输出</td>
+</tr>
+<tr>
+<td>Connector 只能是 Q-Former</td>
+<td>线性投影、MLP 也常用</td>
+<td>Connector 有多种，按模型选择</td>
+</tr>
+<tr>
+<td>多模态模型必须把图像和文本拼成同一序列</td>
+<td>可以用交叉注意力/双塔/条件注入</td>
+<td>融合方式有多种</td>
+</tr>
+<tr>
+<td>CLIP 能直接生成图像描述</td>
+<td>CLIP 是对比检索模型，不是生成模型</td>
+<td>生成需要解码器/LLM</td>
+</tr>
+<tr>
+<td>视觉 token 越少越好</td>
+<td>压缩会损失细节，要按任务权衡</td>
+<td>token 数要在上下文与细节间平衡</td>
+</tr>
+<tr>
+<td>图像和文本的嵌入天然在同一空间</td>
+<td>需要投影和对齐训练</td>
+<td>共享空间是学出来的</td>
+</tr>
+<tr>
+<td>多模态模型不需要文本 tokenizer</td>
+<td>文本仍要分词后进 LLM</td>
+<td>文本走 tokenizer/词嵌入</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>任务定义</strong>：给输入输出模态，判断是 VQA、描述、检索还是文生图。</li>
+<li><strong>结构排序</strong>：视觉编码器 → Connector → LLM → 文本输出。</li>
+<li><strong>CLIP 损失</strong>：问对比学习的目标、温度的作用。</li>
+<li><strong>Token 预算</strong>：给图像分辨率、patch、帧数，算视觉 token。</li>
+<li><strong>融合方式</strong>：问 Q-Former/MLP/交叉注意力的区别。</li>
+<li><strong>场景选择</strong>：检索用双塔，开放域问答用生成式 VLM。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>CLIP 为什么能用对比学习做零样本分类？</strong>
+训练后图像编码器和文本编码器共享空间。分类时把每个类名写成 prompt（如 &quot;a photo of a dog&quot;），编码成文本向量，与图像向量算余弦，取最相似的类。不需要为每个类训练分类头。</p>
+</li>
+<li>
+<p><strong>Q-Former 和 MLP Connector 有什么区别？</strong>
+MLP 把每个视觉 token 直接投影到 LLM 维度，token 数不变；Q-Former 用固定数量的可学习 query 通过交叉注意力抽取视觉信息，把 token 数压到很小，适合长视频/高分辨率，但可能丢失细节，且需要额外训练。</p>
+</li>
+<li>
+<p><strong>VQA 和图像描述有什么区别？</strong>
+VQA 有条件输入（问题），答案针对问题；图像描述是开放生成，要覆盖图像主要内容。VQA 的评估常用准确率/精确匹配，描述常用 BLEU/ROUGE/CIDEr 或 LLM 评判。</p>
+</li>
+<li>
+<p><strong>视觉编码器为什么要和 LLM 对齐？</strong>
+ViT 输出的特征空间与 LLM 的词嵌入空间不同，直接拼接 LLM 无法理解。Connector 通过投影/交叉注意力把视觉特征映射到 LLM 可消费的表示，并在多模态数据上训练对齐。</p>
+</li>
+<li>
+<p><strong>多模态模型怎么处理长视频？</strong>
+采样帧 + 每帧编码 + token 压缩（池化/Q-Former）+ 时间位置编码；更长时用分层摘要、关键帧检索、流式记忆。核心是控制 token 预算，同时保留事件顺序。</p>
+</li>
+<li>
+<p><strong>多模态评估为什么难？</strong>
+开放生成没有唯一答案，BLEU/ROUGE 与人类判断相关性有限；VQA 有标准答案但可能多解；还需要评估幻觉（描述了图中不存在的东西）。常用 LLM-as-judge + 人工抽检 + 任务特定指标。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>图文检索模型的输入输出是什么？</p>
+<details><summary>答案</summary><div class="details-body">输入一张图和一段文本（或其一），输出相似度/排序，不是生成文本。</div></details>
+</li>
+<li>
+<p><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">448</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">448</span></span></span></span> 图像、patch 14，视觉 token 数是多少？</p>
+<details><summary>答案</summary><div class="details-body"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">32</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">32</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1024</span></span></span></span> 个 token。</div></details>
+</li>
+<li>
+<p>CLIP 的对比损失里温度 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span></span></span></span> 起什么作用？</p>
+<details><summary>答案</summary><div class="details-body">控制相似度分布的尖锐程度；<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span></span></span></span> 小则 softmax 更尖锐，关注最难负样本，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span></span></span></span> 大则更平滑。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">6 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 19 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">常见 Connector 是线性投影、MLP、Q-Former；卷积池化是压缩手段，不算典型 Connector。</span></li><li class="qrow"><span class="qr-no">11 月 10 日 第 18 题</span><span class="qr-type">多选</span><span class="qr-text">图文匹配、交叉注意力、联合推理任务直接促进对齐；单纯加参数不直接促进。</span></li><li class="qrow"><span class="qr-no">10 月 22 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">交叉注意力、图文匹配预训练、联合推理任务直接促进对齐；单纯加参数不直接促进。</span></li><li class="qrow"><span class="qr-no">10 月 21 日 第 19 题</span><span class="qr-type">多选</span><span class="qr-text">分层/查询压缩/拼接各有取舍；交叉注意力反传仍能影响视觉表征，C 错。</span></li><li class="qrow"><span class="qr-no">9 月 17 日 第 18 题</span><span class="qr-type">多选</span><span class="qr-text">视觉 token 共用注意力、Q-Former 对齐、适配层可看作 PEFT；LLaVA 不会去掉视觉编码器。</span></li><li class="qrow"><span class="qr-no">8 月 5 日 第 2 题</span><span class="qr-type">单选</span><span class="qr-text">VQA 的输入是图像 + 文本问题，输出是文本答案，属于视觉-语言跨模态任务。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="rnn-lstm.html"><small>网络结构 上一张</small>← RNN 与 LSTM：序列建模与梯度问题</a>
+  <a class="next" href="cnn-basics.html"><small>网络结构 下一张</small>卷积神经网络基础：卷积、池化与感受野 →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+
+
+</body>
+</html>

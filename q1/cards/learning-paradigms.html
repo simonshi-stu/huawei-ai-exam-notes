@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>学习范式：监督、无监督、自监督与强化学习 · AI 学习站</title>
+<meta name="description" content="学习范式按「监督信号从哪来」区分：监督学习用人工标签；无监督学习没有标签，找结构（聚类、降维、密度估计）；自监督从数据本身构造标签（掩码预测、对比学习）；强化学习用环境奖励，通…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/classic-ml.html">经典机器学习</a> <span>/</span> <b>学习范式：监督、无监督、自监督与强化学习</b></nav>
+<h1 class="card-title">学习范式：监督、无监督、自监督与强化学习</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#22c55e" href="../category/classic-ml.html">🌳 经典机器学习</a>
+  <a class="count" href="#exam-qs">考过 <b>2</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=%E7%9B%91%E7%9D%A3%E5%AD%A6%E4%B9%A0">监督学习</a><a class="tag" href="../../search.html?q=%E6%97%A0%E7%9B%91%E7%9D%A3%E5%AD%A6%E4%B9%A0">无监督学习</a><a class="tag" href="../../search.html?q=%E8%87%AA%E7%9B%91%E7%9D%A3">自监督</a><a class="tag" href="../../search.html?q=%E5%BC%BA%E5%8C%96%E5%AD%A6%E4%B9%A0">强化学习</a><a class="tag" href="../../search.html?q=%E5%AD%A6%E4%B9%A0%E8%8C%83%E5%BC%8F">学习范式</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>学习范式按「监督信号从哪来」区分：监督学习用人工标签；无监督学习没有标签，找结构（聚类、降维、密度估计）；自监督从数据本身构造标签（掩码预测、对比学习）；强化学习用环境奖励，通过试错最大化长期回报。K-Means、PCA、层次聚类都是无监督；逻辑回归、SVM、决策树是监督。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<div class="mermaid-wrap"><pre class="mermaid">flowchart LR
+  D[数据] --&gt; S[监督: 有标签]
+  D --&gt; U[无监督: 无标签]
+  D --&gt; SS[自监督: 自造标签]
+  E[环境] --&gt; RL[强化学习: 奖励]
+  S --&gt; S1[分类/回归]
+  U --&gt; U1[聚类/降维/密度]
+  SS --&gt; SS1[预训练表示]
+  RL --&gt; RL1[策略/控制]
+</pre></div>
+<p>读图要点：</p>
+<ul>
+<li>监督学习的标签由人/系统给出，目标是预测。</li>
+<li>无监督没有标签，目标是发现结构。</li>
+<li>自监督的标签来自数据本身（遮住一个词让模型猜）。</li>
+<li>强化学习的信号是延迟奖励，目标是策略。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>监督</strong>：分类、回归、检测、分割。</li>
+<li><strong>无监督</strong>：客户分群、降维可视化、异常检测、主题模型。</li>
+<li><strong>自监督</strong>：LLM 预训练、CLIP、SimCLR、MAE。</li>
+<li><strong>强化学习</strong>：游戏、机器人、推荐、RLHF。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>范式</th>
+<th>信号</th>
+<th>目标</th>
+<th>例子</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>监督</td>
+<td>人工标签</td>
+<td>预测</td>
+<td>逻辑回归、SVM、ResNet</td>
+</tr>
+<tr>
+<td>无监督</td>
+<td>无</td>
+<td>结构</td>
+<td>K-Means、PCA、HAC</td>
+</tr>
+<tr>
+<td>自监督</td>
+<td>数据自身</td>
+<td>表示</td>
+<td>BERT MLM、CLIP、MAE</td>
+</tr>
+<tr>
+<td>强化</td>
+<td>奖励</td>
+<td>策略</td>
+<td>PPO、DQN、AlphaGo</td>
+</tr>
+</tbody>
+</table></div>
+<p>范式决定数据需求、评估方式和模型设计，混用会出错（如把聚类当分类评估）。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>监督经验风险：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:2.5991em;vertical-align:-1.2777em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6679em;"><span style="top:-2.3479em;margin-left:0em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.1076em;">f</span></span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span><span class="mop">min</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.8882em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">n</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.8723em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.2777em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">L</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.1076em;">f</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">))</span></span></span></span></span></div>
+<p>无监督聚类目标（K-Means）：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:3.2285em;vertical-align:-1.4002em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6679em;"><span style="top:-2.3557em;margin-left:0em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0715em;">C</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3173em;"><span style="top:-2.357em;margin-left:-0.0715em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span><span class="mpunct mtight">,</span><span class="minner mtight">…</span><span class="mpunct mtight">,</span><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0715em;">C</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3448em;"><span style="top:-2.3567em;margin-left:-0.0715em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0715em;">K</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1433em;"><span></span></span></span></span></span></span></span></span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span><span class="mop">min</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.8804em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.8283em;"><span style="top:-1.8479em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span><span style="top:-4.3em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0715em;">K</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.3021em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.8557em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">x</span><span class="mrel mtight">∈</span><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0715em;">C</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3448em;"><span style="top:-2.3488em;margin-left:-0.0715em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1512em;"><span></span></span></span></span></span></span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.4002em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">∥</span><span class="mord mathnormal">x</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.1141em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal">μ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord">∥</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8641em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span></span></span></div>
+<p><strong>手算例子</strong>：1000 条数据。</p>
+<ul>
+<li>有 1000 个标签 → 监督分类。</li>
+<li>没有标签、按相似度分 5 组 → 无监督聚类。</li>
+<li>遮住每个句子的 15% token 让模型预测 → 自监督。</li>
+<li>用用户点击奖励优化推荐策略 → 强化学习。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>监督需要标签</strong>：标签质量决定上限。</li>
+<li><strong>无监督不需要标签</strong>：评估靠内部指标/下游任务。</li>
+<li><strong>自监督标签自造</strong>：掩码、对比、下一 token。</li>
+<li><strong>强化信号延迟</strong>：信用分配、探索是难点。</li>
+<li><strong>半监督</strong>：少量标签 + 大量无标签。</li>
+<li><strong>范式可组合</strong>：预训练自监督 + 下游监督 + RLHF。</li>
+<li><strong>评估不同</strong>：分类看 Accuracy，聚类看轮廓/模块度，RL 看回报。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>K-Means 是监督学习</td>
+<td>它不用标签</td>
+<td>无监督聚类</td>
+</tr>
+<tr>
+<td>PCA 需要标签</td>
+<td>它只看方差</td>
+<td>无监督降维</td>
+</tr>
+<tr>
+<td>逻辑回归是无监督</td>
+<td>它用标签</td>
+<td>监督分类</td>
+</tr>
+<tr>
+<td>自监督就是无监督</td>
+<td>自监督有自造标签</td>
+<td>介于两者之间</td>
+</tr>
+<tr>
+<td>强化学习不需要数据</td>
+<td>它需要环境交互</td>
+<td>交互产生数据</td>
+</tr>
+<tr>
+<td>所有任务都能用监督学习</td>
+<td>无标签/交互任务不行</td>
+<td>按信号选择范式</td>
+</tr>
+<tr>
+<td>聚类结果可以用 Accuracy 评</td>
+<td>没有真实标签</td>
+<td>用轮廓/下游指标</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>范式判断</strong>：给算法，问监督/无监督/自监督/RL（本卡考题）。</li>
+<li><strong>标签来源</strong>：问自监督的标签怎么来。</li>
+<li><strong>评估指标</strong>：问聚类/分类/RL 各看什么。</li>
+<li><strong>组合范式</strong>：问预训练+微调+RLHF。</li>
+<li><strong>半监督</strong>：问少量标签+无标签。</li>
+<li><strong>应用匹配</strong>：给场景选范式。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>自监督和无监督的区别？</strong>
+无监督没有标签，只找结构；自监督从数据本身构造监督信号（遮词、对比、下一 token），本质上仍有「标签」，只是自动生成。自监督通常用于学表示，再迁移到下游。</p>
+</li>
+<li>
+<p><strong>为什么大模型用自监督预训练？</strong>
+无标签语料海量，自监督能利用；学到的表示通用，下游少量标注即可微调。GPT 的下一 token 预测、BERT 的掩码预测都是自监督。</p>
+</li>
+<li>
+<p><strong>强化学习和监督学习的核心区别？</strong>
+监督有正确答案，RL 只有奖励且延迟；RL 的数据分布随策略变化，需要探索/信用分配。RLHF 把人类偏好变成奖励，再用 RL 优化。</p>
+</li>
+<li>
+<p><strong>聚类没有标签怎么评估？</strong>
+内部指标：轮廓系数、Davies-Bouldin、Calinski-Harabasz；外部指标（有标签时）：ARI、NMI；最终看下游任务/人工可解释性。</p>
+</li>
+<li>
+<p><strong>半监督学习怎么做？</strong>
+自训练（伪标签）、一致性正则、图传播、生成模型。核心是用无标签数据帮助学决策边界，少量标签定方向。</p>
+</li>
+<li>
+<p><strong>多模态对比学习属于哪种范式？</strong>
+自监督：配对的图文是数据自身提供的监督信号，不需要人工标签。CLIP 用 batch 内负样本做 InfoNCE。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>BERT 的掩码语言模型属于哪种范式？</p>
+<details><summary>答案</summary><div class="details-body">自监督（从数据本身构造掩码标签）。</div></details>
+</li>
+<li>
+<p>聚类没有标签，怎么评估？</p>
+<details><summary>答案</summary><div class="details-body">轮廓系数、DB/CH 指数，或下游任务/人工检查。</div></details>
+</li>
+<li>
+<p>逻辑回归和 K-Means 的范式区别？</p>
+<details><summary>答案</summary><div class="details-body">逻辑回归监督（有标签），K-Means 无监督（无标签）。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">2 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">10 月 13 日 第 17 题</span><span class="qr-type">多选</span><span class="qr-text">K-Means、PCA、层次聚类是无监督；逻辑回归有标签。</span></li><li class="qrow"><span class="qr-no">10 月 10 日 第 2 题</span><span class="qr-type">单选</span><span class="qr-text">强化学习靠环境给的奖励来调整策略，不需要标注好的正确答案。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="lda.html"><small>经典机器学习 上一张</small>← 线性判别分析（LDA）</a>
+  <a class="next" href="t-sne.html"><small>经典机器学习 下一张</small>t-SNE 非线性降维与可视化 →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/mermaid.min.js"></script>
+<script src="../../assets/mermaid-init.js"></script>
+
+</body>
+</html>

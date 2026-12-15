@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SFT 数据清洗：去重、质量与多样性 · AI 学习站</title>
+<meta name="description" content="SFT 数据少而精，清洗比堆量更重要。流程是：先去重（精确/近邻/语义），再按质量过滤（长度、语言、格式、困惑度、奖励模型），再做去污染（对测试集去重），最后按语义方向聚类、每…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/llm-engineering.html">大模型与工程</a> <span>/</span> <b>SFT 数据清洗：去重、质量与多样性</b></nav>
+<h1 class="card-title">SFT 数据清洗：去重、质量与多样性</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
+  <a class="count" href="#exam-qs">考过 <b>5</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=%E6%95%B0%E6%8D%AE%E6%B8%85%E6%B4%97">数据清洗</a><a class="tag" href="../../search.html?q=%E5%8E%BB%E9%87%8D">去重</a><a class="tag" href="../../search.html?q=%E5%A4%9A%E6%A0%B7%E6%80%A7">多样性</a><a class="tag" href="../../search.html?q=%E8%81%9A%E7%B1%BB%E9%87%87%E6%A0%B7">聚类采样</a><a class="tag" href="../../search.html?q=%E6%95%B0%E6%8D%AE%E6%B1%A1%E6%9F%93">数据污染</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>SFT 数据少而精，清洗比堆量更重要。流程是：先去重（精确/近邻/语义），再按质量过滤（长度、语言、格式、困惑度、奖励模型），再做去污染（对测试集去重），最后按语义方向聚类、每簇均匀采样保证多样性。只按长度或困惑度筛会偏斜，正则去重只能处理表层重复。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<div class="mermaid-wrap"><pre class="mermaid">flowchart LR
+  RAW[原始指令数据] --&gt; D1[精确去重&lt;br/&gt;哈希/完全相同]
+  D1 --&gt; D2[近邻去重&lt;br/&gt;MinHash/SimHash]
+  D2 --&gt; D3[语义去重&lt;br/&gt;Embedding 聚类]
+  D3 --&gt; Q[质量过滤&lt;br/&gt;长度/语言/格式/奖励]
+  Q --&gt; C[去污染&lt;br/&gt;对测试集去重]
+  C --&gt; B[多样性采样&lt;br/&gt;每簇均匀]
+  B --&gt; SFT[SFT 训练集]
+</pre></div>
+<p>读图要点：</p>
+<ul>
+<li>三层去重从便宜到贵：哈希 → MinHash → 向量聚类，逐层去掉越来越隐蔽的重复。</li>
+<li>质量过滤不是越严越好：只留低困惑度会让数据过于简单，模型学不到难例。</li>
+<li>去污染要单独做，避免测试题进入训练。</li>
+<li>最后按语义簇均匀采样，防止某个任务/模板占比过高。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>SFT 数据重复</strong>：同一指令换措辞、换模板，模型会过拟合风格。</li>
+<li><strong>质量参差</strong>：噪声、错误答案、格式混乱会直接被模仿。</li>
+<li><strong>分布偏斜</strong>：某类任务占比过高，模型在其他任务上退化。</li>
+<li><strong>测试污染</strong>：训练集混入评测原题，分数虚高。</li>
+<li><strong>不适用</strong>：预训练大规模语料更看重覆盖和规模，清洗策略不同；这里主要针对指令微调。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方法</th>
+<th>去重</th>
+<th>保多样性</th>
+<th>问题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>字符长度分桶</td>
+<td>否</td>
+<td>否</td>
+<td>长度与语义无关</td>
+</tr>
+<tr>
+<td>困惑度过滤</td>
+<td>否</td>
+<td>可能偏简单</td>
+<td>低困惑度≠高质量</td>
+</tr>
+<tr>
+<td>正则/动宾短语</td>
+<td>表层</td>
+<td>否</td>
+<td>处理不了同义改写</td>
+</tr>
+<tr>
+<td>向量聚类 + 簇内均匀</td>
+<td>语义级</td>
+<td>是</td>
+<td>需要 embedding 和聚类成本</td>
+</tr>
+<tr>
+<td>奖励模型打分</td>
+<td>否</td>
+<td>可能偏偏好</td>
+<td>会放大 RM 偏差</td>
+</tr>
+</tbody>
+</table></div>
+<p>聚类采样同时解决「语义重复」和「分布均衡」，是本卡考题的正确答案。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>MinHash 估计 Jaccard 相似度：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop">Pr</span><span class="mopen">[</span><span class="mop">min</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">h</span><span class="mopen">(</span><span class="mord mathnormal">A</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop">min</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">h</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0502em;">B</span><span class="mclose">)]</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0962em;">J</span><span class="mopen">(</span><span class="mord mathnormal">A</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0502em;">B</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.363em;vertical-align:-0.936em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.427em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">∣</span><span class="mord mathnormal">A</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">∪</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal" style="margin-right:0.0502em;">B</span><span class="mord">∣</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">∣</span><span class="mord mathnormal">A</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">∩</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal" style="margin-right:0.0502em;">B</span><span class="mord">∣</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.936em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></div>
+<p>聚类后每簇采样 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">m</span></span></span></span> 条：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">m</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.4em;vertical-align:-0.95em;"></span><span class="mop">min</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size3">(</span></span><span class="mord"><span class="mord mathnormal">m</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0715em;">K</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">target</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size3">)</span></span></span></span></span></span></span></div>
+<p><strong>手算例子</strong>：10000 条指令，embedding 聚成 200 簇。</p>
+<ul>
+<li>目标 4000 条，平均每簇 20 条。</li>
+<li>大簇（如 500 条）只采 20 条，避免模板刷屏；小簇不足 20 条全保留。</li>
+<li>若某簇只有 3 条，说明这个语义方向稀缺，可优先保留/增广。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>去重分层</strong>：精确重复用哈希，近重复用 MinHash/SimHash，语义重复用 embedding。</li>
+<li><strong>质量过滤要多信号</strong>：长度、语言、格式、答案一致性、奖励模型分数综合。</li>
+<li><strong>多样性按语义而非长度</strong>：聚类后均匀采样，避免同一模板占比过高。</li>
+<li><strong>去污染独立</strong>：训练/微调前对测试集做 n-gram/embedding 去重。</li>
+<li><strong>合成数据要标注来源</strong>：模型生成的数据可能放大偏差，需人工抽检。</li>
+<li><strong>保留难例</strong>：全筛简单样本会让模型在难任务上退化。</li>
+<li><strong>可迭代</strong>：清洗规则要用下游评估验证，不能只看数据量。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>按字符长度分桶就能保证多样性</td>
+<td>长度与语义无关</td>
+<td>按语义聚类再采样</td>
+</tr>
+<tr>
+<td>困惑度越低的数据质量越高</td>
+<td>低困惑度可能只是简单/常见</td>
+<td>质量要多信号综合</td>
+</tr>
+<tr>
+<td>正则去重能处理同义改写</td>
+<td>正则只看表层模式</td>
+<td>语义去重用 embedding</td>
+</tr>
+<tr>
+<td>数据越多越好</td>
+<td>重复/低质数据会放大过拟合</td>
+<td>质量与多样性优先</td>
+</tr>
+<tr>
+<td>去重会损失多样性</td>
+<td>去掉的是重复，不是语义方向</td>
+<td>去重后按簇采样保留多样性</td>
+</tr>
+<tr>
+<td>合成数据不需要清洗</td>
+<td>合成数据有幻觉/偏差</td>
+<td>要过滤、去重、人工抽检</td>
+</tr>
+<tr>
+<td>训练集不需要对测试集去重</td>
+<td>会造成污染、分数虚高</td>
+<td>必须做去污染</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>方法选择</strong>：问既去重又保多样性，选「嵌入聚类 + 簇内均匀采样」。</li>
+<li><strong>去重层次</strong>：问精确/近邻/语义去重各用什么。</li>
+<li><strong>质量过滤</strong>：问长度/困惑度/奖励模型的偏差。</li>
+<li><strong>去污染</strong>：问训练前对测试集去重。</li>
+<li><strong>合成数据</strong>：问 Self-Instruct 数据怎么清洗。</li>
+<li><strong>多样性指标</strong>：问 embedding 方差、簇覆盖、任务分布。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>为什么 SFT 数据重复危害大？</strong>
+SFT 数据量小、训练多轮，重复样本会被反复学习，模型记住具体措辞/模板，而不是学会泛化；重复还会让某些任务主导梯度，挤掉其他能力。</p>
+</li>
+<li>
+<p><strong>MinHash 为什么能估计 Jaccard？</strong>
+对集合做随机哈希，最小哈希值相同的概率等于两个集合的 Jaccard 相似度。用多组哈希取平均，就能低成本估计近重复，不需要两两精确比较。</p>
+</li>
+<li>
+<p><strong>语义去重会不会把不同任务误合并？</strong>
+会。嵌入相近但任务意图不同的样本（如「解释」vs「实现」）可能被聚到一起。需要结合任务标签、人工抽检、调整聚类粒度；去重阈值也要按业务调。</p>
+</li>
+<li>
+<p><strong>质量过滤用什么信号？</strong>
+规则（长度、语言、特殊字符比例、格式）、模型（困惑度、奖励模型、分类器）、一致性（答案与参考答案/执行结果）、人工抽检。单一信号容易偏，最好组合。</p>
+</li>
+<li>
+<p><strong>去污染怎么做？</strong>
+对测试集做 n-gram/MinHash 去重，或训练一个分类器检测「是否与测试集相似」；更强的是用训练截止后的新题。去污染要覆盖预训练、SFT、偏好数据、few-shot 示例。</p>
+</li>
+<li>
+<p><strong>合成数据怎么保证多样性？</strong>
+用不同的 prompt/种子/模型生成，按语义聚类后采样，控制模板和长度分布；人工抽检事实性，避免模型自举放大错误。Self-Instruct 的种子任务要覆盖足够多的语义方向。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>为什么要先做语义聚类再采样，而不是直接随机抽？</p>
+<details><summary>答案</summary><div class="details-body">随机抽会被大簇/重复模板主导；按簇均匀采样保证每个语义方向都有代表。</div></details>
+</li>
+<li>
+<p>MinHash 估计的是什么相似度？</p>
+<details><summary>答案</summary><div class="details-body">Jaccard 相似度，用于近重复检测。</div></details>
+</li>
+<li>
+<p>去污染应该在哪个阶段做？</p>
+<details><summary>答案</summary><div class="details-body">训练/微调前，对训练数据与测试集做重叠检测并移除。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">5 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 20 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">先嵌入聚类去语义重复，再在每个簇内均匀抽样，兼顾去重与多样性。</span></li><li class="qrow"><span class="qr-no">10 月 21 日 第 6 题</span><span class="qr-type">单选</span><span class="qr-text">Self-Instruct 从少量人写的示例指令出发，让模型自举生成更多指令。</span></li><li class="qrow"><span class="qr-no">10 月 21 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">大模型生成 + 多轮人工校验/事实对齐，兼顾多样性与真实性。</span></li><li class="qrow"><span class="qr-no">10 月 20 日 第 19 题</span><span class="qr-type">多选</span><span class="qr-text">时效、字段正确性、完整性、跨表一致性都要核对。</span></li><li class="qrow"><span class="qr-no">9 月 23 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">多样性看长度/任务占比/嵌入覆盖/句式结构；预训练 token 数无关。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="agent-basics.html"><small>大模型与工程 上一张</small>← LLM Agent：ReAct、规划与工具调用</a>
+  <a class="next" href="zero-data-parallel.html"><small>大模型与工程 下一张</small>ZeRO 与数据并行显存优化 →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/mermaid.min.js"></script>
+<script src="../../assets/mermaid-init.js"></script>
+
+</body>
+</html>

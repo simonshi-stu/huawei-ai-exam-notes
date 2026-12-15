@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文本表示：词袋、TF-IDF 与嵌入 · AI 学习站</title>
+<meta name="description" content="词袋（BoW）把文档表示成「词表维度上的计数向量」：每个位置对应一个词，值是出现次数。词表通常几万到几十万维，一篇文档只含少量词，所以是稀疏向量。它丢失词序和语义，但简单、可解…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/classic-ml.html">经典机器学习</a> <span>/</span> <b>文本表示：词袋、TF-IDF 与嵌入</b></nav>
+<h1 class="card-title">文本表示：词袋、TF-IDF 与嵌入</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#22c55e" href="../category/classic-ml.html">🌳 经典机器学习</a>
+  <a class="count" href="#exam-qs">考过 <b>5</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=%E8%AF%8D%E8%A2%8B">词袋</a><a class="tag" href="../../search.html?q=TF-IDF">TF-IDF</a><a class="tag" href="../../search.html?q=%E7%A8%80%E7%96%8F%E5%90%91%E9%87%8F">稀疏向量</a><a class="tag" href="../../search.html?q=%E8%AF%8D%E5%B5%8C%E5%85%A5">词嵌入</a><a class="tag" href="../../search.html?q=n-gram">n-gram</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>词袋（BoW）把文档表示成「词表维度上的计数向量」：每个位置对应一个词，值是出现次数。词表通常几万到几十万维，一篇文档只含少量词，所以是<strong>稀疏向量</strong>。它丢失词序和语义，但简单、可解释；TF-IDF 用逆文档频率降权常见词，嵌入则把词映射到低维稠密向量，保留语义相似性。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<p><img src="assets/text-representation/fig1-bow.svg" alt="词袋的稀疏向量" loading="lazy"></p>
+<p>读图要点：</p>
+<ul>
+<li>横轴是词表的 10 个词，纵轴是计数；只有「猫、跑、好」三个位置非零，其余为 0。</li>
+<li>向量维度等于词表大小，非零项数等于文档中不同词的个数，绝大多数位置是 0。</li>
+<li>词序完全丢失：「猫追狗」和「狗追猫」得到同一个词袋向量。</li>
+<li>词表越大，向量越稀疏；存储时用稀疏格式（索引+值），不要存整条稠密向量。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>文本分类/情感分析</strong>：BoW + 线性模型是强基线。</li>
+<li><strong>检索</strong>：TF-IDF 向量 + 余弦相似度。</li>
+<li><strong>特征工程</strong>：n-gram 捕捉局部词序。</li>
+<li><strong>不适用</strong>：需要语义相似（用嵌入）、长距离依赖（用 Transformer）、词序敏感任务（用序列模型）。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>表示</th>
+<th>维度</th>
+<th>稠密/稀疏</th>
+<th>语义</th>
+<th>词序</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BoW 计数</td>
+<td>词表大小</td>
+<td>稀疏</td>
+<td>无</td>
+<td>丢失</td>
+</tr>
+<tr>
+<td>TF-IDF</td>
+<td>词表大小</td>
+<td>稀疏</td>
+<td>弱（降权常见词）</td>
+<td>丢失</td>
+</tr>
+<tr>
+<td>n-gram</td>
+<td>词表^n</td>
+<td>更稀疏</td>
+<td>局部</td>
+<td>部分保留</td>
+</tr>
+<tr>
+<td>词嵌入</td>
+<td>100~1024</td>
+<td>稠密</td>
+<td>有</td>
+<td>丢失（平均后）</td>
+</tr>
+<tr>
+<td>Transformer</td>
+<td>上下文相关</td>
+<td>稠密</td>
+<td>强</td>
+<td>保留</td>
+</tr>
+</tbody>
+</table></div>
+<p>TF-IDF 解决「的、是、the」这类高频词主导相似度的问题；嵌入解决「同义词/语义相近」的问题。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>词袋：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7167em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathrm">count</span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0269em;">w</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0269em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">d</span><span class="mclose">)</span></span></span></span></span></div>
+<p>TF-IDF：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathrm" style="margin-right:0.0778em;">tfidf</span></span><span class="mopen">(</span><span class="mord mathnormal">t</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">d</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathrm" style="margin-right:0.0778em;">tf</span></span><span class="mopen">(</span><span class="mord mathnormal">t</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">d</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.2963em;vertical-align:-0.936em;"></span><span class="mop">lo<span style="margin-right:0.0139em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathrm" style="margin-right:0.0778em;">df</span></span><span class="mopen">(</span><span class="mord mathnormal">t</span><span class="mclose">)</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.936em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></div>
+<p><strong>手算例子</strong>：词表 10 个词，文档含「猫×2、跑×1、好×1」。</p>
+<ul>
+<li>BoW 向量是 10 维，非零 3 项，稀疏度 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">7/10</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8056em;vertical-align:-0.0556em;"></span><span class="mord">70%</span></span></span></span>。</li>
+<li>若「猫」在 100 篇文档中的 10 篇出现，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">100</span></span></span></span>，IDF <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.3669em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop">lo<span style="margin-right:0.0139em;">g</span></span><span class="mopen">(</span><span class="mord">100/10</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span>（自然对数约 2.303）。</li>
+<li>TF-IDF 权重：猫 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2.303</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">4.606</span></span></span></span>，跑/好各 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2.303</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2.303</span></span></span></span>（假设 df 相同）。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>维度 = 词表大小</strong>：词表越大越稀疏，存储要用稀疏格式。</li>
+<li><strong>丢失词序</strong>：BoW 是「一袋词」，无法区分语序。</li>
+<li><strong>OOV 问题</strong>：词表外的词被丢弃或映射到 <code>[UNK]</code>。</li>
+<li><strong>TF-IDF 降权常见词</strong>：IDF 与文档频率成反比，罕见词权重更高。</li>
+<li><strong>n-gram 保留局部顺序</strong>：bigram/trigram 捕捉短语，但维度爆炸。</li>
+<li><strong>嵌入是稠密的</strong>：低维、语义相近的词向量接近，但静态嵌入不区分上下文。</li>
+<li><strong>稀疏 vs 稠密</strong>：BoW/TF-IDF 适合线性模型/检索，嵌入适合深度模型/语义任务。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>词袋向量是稠密向量</td>
+<td>词表大、非零项少</td>
+<td>词袋是稀疏向量</td>
+</tr>
+<tr>
+<td>词袋保留了词序</td>
+<td>它只统计词频</td>
+<td>词序丢失</td>
+</tr>
+<tr>
+<td>TF-IDF 的 IDF 与文档频率成正比</td>
+<td>成反比，越常见权重越低</td>
+<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord"><span class="mord mathrm" style="margin-right:0.0778em;">idf</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop">lo<span style="margin-right:0.0139em;">g</span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.109em;">N</span><span class="mord">/</span><span class="mord"><span class="mord mathrm" style="margin-right:0.0778em;">df</span></span><span class="mclose">)</span></span></span></span></td>
+</tr>
+<tr>
+<td>词袋维度等于文档长度</td>
+<td>维度等于词表大小</td>
+<td>维度 = 词表大小</td>
+</tr>
+<tr>
+<td>词袋能处理未登录词</td>
+<td>词表外词被丢弃/UNK</td>
+<td>需要子词/嵌入</td>
+</tr>
+<tr>
+<td>嵌入是稀疏的</td>
+<td>嵌入通常低维稠密</td>
+<td>稠密向量</td>
+</tr>
+<tr>
+<td>词袋向量可以直接比较语义</td>
+<td>只比较词面重叠</td>
+<td>语义相似用嵌入</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>表示类型</strong>：问词袋是稀疏还是稠密（本卡考题）。</li>
+<li><strong>维度</strong>：给词表大小/文档词数，问向量维度。</li>
+<li><strong>TF-IDF 计算</strong>：给 tf、df、N，算权重。</li>
+<li><strong>词序</strong>：问哪种表示保留词序（n-gram/序列模型）。</li>
+<li><strong>OOV</strong>：问词表外词怎么处理。</li>
+<li><strong>相似度</strong>：问 BoW 余弦 vs 嵌入余弦的区别。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>为什么词袋向量是稀疏的？</strong>
+词表通常几万到几十万，一篇文档只含几百个不同词，非零项占比极低。稀疏存储只存索引和值，节省内存；稠密存储会浪费大量 0。</p>
+</li>
+<li>
+<p><strong>TF-IDF 为什么能提升检索？</strong>
+高频常见词（停用词）在几乎所有文档中出现，IDF 接近 0，权重被压低；罕见但区分度高的词 IDF 大，权重高。这样相似度更关注有信息量的词。</p>
+</li>
+<li>
+<p><strong>n-gram 的维度为什么爆炸？</strong>
+词表 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.2222em;">V</span></span></span></span> 的 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">n</span></span></span></span>-gram 空间是 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.2222em;">V</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6644em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">n</span></span></span></span></span></span></span></span></span></span></span>；实际出现的组合远少于理论值，但存储/统计仍然稀疏且巨大。常用哈希/剪枝/词嵌入压缩。</p>
+</li>
+<li>
+<p><strong>静态词嵌入和上下文嵌入的区别？</strong>
+Word2Vec/GloVe 给每个词一个固定向量，无法区分「苹果」是水果还是公司；BERT 等上下文模型根据句子生成不同向量，能区分多义词。</p>
+</li>
+<li>
+<p><strong>词袋和 bag-of-embedding 有什么区别？</strong>
+词袋是词表上的计数，维度高、稀疏、无语义；bag-of-embedding 把每个词的嵌入相加/平均，维度低、稠密、有语义，但仍丢失词序。</p>
+</li>
+<li>
+<p><strong>文本检索现在还用 TF-IDF 吗？</strong>
+仍常用，尤其是 BM25（TF-IDF 的改进）作为稀疏检索基线；与稠密向量检索混合（hybrid search）能兼顾关键词精确匹配和语义召回。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>词表 5000 维，文档含 20 个不同词，词袋向量的稀疏度是多少？</p>
+<details><summary>答案</summary><div class="details-body">非零 20/5000=0.4%，稀疏度 99.6%。</div></details>
+</li>
+<li>
+<p>TF-IDF 中 IDF 的作用是什么？</p>
+<details><summary>答案</summary><div class="details-body">降低高频常见词的权重，提高罕见但区分度高的词的权重。</div></details>
+</li>
+<li>
+<p>为什么词袋不能区分「猫追狗」和「狗追猫」？</p>
+<details><summary>答案</summary><div class="details-body">它只统计词频，不考虑词的位置/顺序，两个句子词频相同。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">5 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 11 日 第 2 题</span><span class="qr-type">单选</span><span class="qr-text">词袋向量维度是词表大小，绝大多数位置为 0，本质是稀疏向量。</span></li><li class="qrow"><span class="qr-no">11 月 6 日 第 3 题</span><span class="qr-type">单选</span><span class="qr-text">One-Hot 的维度等于词表大小，每个词对应一个位置。</span></li><li class="qrow"><span class="qr-no">10 月 28 日 第 19 题</span><span class="qr-type">多选</span><span class="qr-text">嵌入用于声学单元、用户/物品、词向量；把类别写成整数不是嵌入。</span></li><li class="qrow"><span class="qr-no">9 月 11 日 第 2 题</span><span class="qr-type">单选</span><span class="qr-text">Embedding 让语义相近的词向量接近。</span></li><li class="qrow"><span class="qr-no">9 月 4 日 第 10 题</span><span class="qr-type">单选</span><span class="qr-text">嵌入矩阵 800×64，两两不同词对数为 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">800</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">799/2</span></span></span></span>。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="regression-loss-functions.html"><small>经典机器学习 上一张</small>← 回归损失函数：MSE、MAE 与 Huber</a>
+  <a class="next" href="pca.html"><small>经典机器学习 下一张</small>主成分分析（PCA） →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+
+
+</body>
+</html>

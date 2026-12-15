@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZeRO 与数据并行显存优化 · AI 学习站</title>
+<meta name="description" content="普通数据并行（DDP）每张卡都存一份完整模型、梯度和优化器状态，显存冗余极大。ZeRO 把这些状态切到各卡：ZeRO-1 切优化器状态，ZeRO-2 再切梯度，ZeRO-3 再…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/llm-engineering.html">大模型与工程</a> <span>/</span> <b>ZeRO 与数据并行显存优化</b></nav>
+<h1 class="card-title">ZeRO 与数据并行显存优化</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
+  <a class="count" href="#exam-qs">考过 <b>5</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=ZeRO">ZeRO</a><a class="tag" href="../../search.html?q=%E6%95%B0%E6%8D%AE%E5%B9%B6%E8%A1%8C">数据并行</a><a class="tag" href="../../search.html?q=%E4%BC%98%E5%8C%96%E5%99%A8%E7%8A%B6%E6%80%81">优化器状态</a><a class="tag" href="../../search.html?q=%E6%A2%AF%E5%BA%A6%E5%88%86%E7%89%87">梯度分片</a><a class="tag" href="../../search.html?q=%E5%8F%82%E6%95%B0%E5%88%86%E7%89%87">参数分片</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>普通数据并行（DDP）每张卡都存一份完整模型、梯度和优化器状态，显存冗余极大。ZeRO 把这些状态切到各卡：ZeRO-1 切优化器状态，ZeRO-2 再切梯度，ZeRO-3 再切模型参数；需要时用 All-Gather/Reduce-Scatter 临时聚合。7B 模型 FP16 + Adam，DDP 每卡约 112GB，ZeRO-3 8 卡可降到约 14GB（忽略激活）。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<p><img src="assets/zero-data-parallel/fig1-zero.svg" alt="ZeRO 各阶段的每卡显存" loading="lazy"></p>
+<p>读图要点：</p>
+<ul>
+<li>DDP：权重 14GB + 梯度 14GB + Adam 状态 84GB = 112GB/卡。</li>
+<li>ZeRO-1：优化器状态按 8 卡切，84→10.5GB，总 38.5GB。</li>
+<li>ZeRO-2：梯度也切，14→1.75GB，总 26.25GB。</li>
+<li>ZeRO-3：参数也切，总 14GB（三项都除以 8），但前向/反向要临时 All-Gather 参数。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>数据并行显存冗余</strong>：每卡存完整状态，模型一大就 OOM。</li>
+<li><strong>单卡放不下但又要数据并行</strong>：ZeRO-3/FSDP 让参数也分片。</li>
+<li><strong>训练大模型</strong>：与 TP/PP 组合成 3D 并行。</li>
+<li><strong>不适用</strong>：通信带宽极差（分片增加通信）、小模型（DDP 更简单）。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>每卡状态</th>
+<th>通信</th>
+<th>适用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DDP</td>
+<td>完整模型+梯度+优化器</td>
+<td>梯度 All-Reduce</td>
+<td>模型单卡放得下</td>
+</tr>
+<tr>
+<td>ZeRO-1</td>
+<td>优化器分片</td>
+<td>Reduce-Scatter + All-Gather</td>
+<td>优化器状态太大</td>
+</tr>
+<tr>
+<td>ZeRO-2</td>
+<td>+梯度分片</td>
+<td>同上</td>
+<td>梯度也大</td>
+</tr>
+<tr>
+<td>ZeRO-3</td>
+<td>+参数分片</td>
+<td>每层 All-Gather</td>
+<td>参数都放不下</td>
+</tr>
+<tr>
+<td>TP/PP</td>
+<td>切计算图</td>
+<td>层内/边界通信</td>
+<td>模型并行</td>
+</tr>
+</tbody>
+</table></div>
+<p>加卡不一定省单卡显存（DDP 每卡仍完整），ZeRO 才把冗余状态切掉。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>每参数显存（FP16 + Adam）：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">M</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">param</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.9305em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord">2</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">weight</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.9305em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord">2</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">grad</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7944em;vertical-align:-0.15em;"></span><span class="mord">1</span><span class="mord"><span class="mord">2</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">Adam</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord">16</span><span class="mord text"><span class="mord"> B</span></span></span></span></span></span></div>
+<p>ZeRO-3 每卡：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">M</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">per GPU</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.0463em;vertical-align:-0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">16</span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord cjk_fallback">激活</span></span></span></span></span></span></div>
+<p><strong>手算例子</strong>：7B 参数、8 卡。</p>
+<ul>
+<li>DDP：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">7</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">16</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">112</span></span></span></span>GB/卡。</li>
+<li>ZeRO-1：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">14</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">14</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">84/8</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">38.5</span></span></span></span>GB。</li>
+<li>ZeRO-2：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">14</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">14/8</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">84/8</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">26.25</span></span></span></span>GB。</li>
+<li>ZeRO-3：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">112/8</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">14</span></span></span></span>GB。</li>
+<li>加上激活/临时 buffer，实际更高；可用 checkpointing/offload 继续降。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>分阶段切分</strong>：1 优化器、2 梯度、3 参数，逐级省显存。</li>
+<li><strong>通信增加</strong>：分片后需要 All-Gather/Reduce-Scatter，ZeRO-3 通信最多。</li>
+<li><strong>按需聚合</strong>：ZeRO-3 前向/反向临时收集参数，用完释放。</li>
+<li><strong>与激活无关</strong>：ZeRO 切的是模型状态，激活由 checkpointing 处理。</li>
+<li><strong>可与 offload 结合</strong>：把优化器/参数放到 CPU/NVMe（ZeRO-Offload/Infinity）。</li>
+<li><strong>FSDP 是同类</strong>：PyTorch 的 Fully Sharded Data Parallel 思想与 ZeRO-3 类似。</li>
+<li><strong>不是免费</strong>：通信/实现复杂度上升，小模型可能得不偿失。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ZeRO-3 只切优化器状态</td>
+<td>它还切梯度和参数</td>
+<td>ZeRO-1 切优化器，2 加梯度，3 加参数</td>
+</tr>
+<tr>
+<td>ZeRO 能切激活值</td>
+<td>激活由 checkpointing 处理</td>
+<td>ZeRO 切模型状态</td>
+</tr>
+<tr>
+<td>ZeRO 不增加通信</td>
+<td>分片需要聚合</td>
+<td>通信量增加</td>
+</tr>
+<tr>
+<td>DDP 每卡只存部分参数</td>
+<td>DDP 每卡完整副本</td>
+<td>ZeRO 才分片</td>
+</tr>
+<tr>
+<td>ZeRO-3 总是比 ZeRO-1 好</td>
+<td>通信更多，小模型不划算</td>
+<td>按模型/带宽选择</td>
+</tr>
+<tr>
+<td>ZeRO 能减少总显存需求</td>
+<td>总显存不变，只是分摊</td>
+<td>每卡显存下降</td>
+</tr>
+<tr>
+<td>ZeRO 与 TP/PP 互斥</td>
+<td>可组合成 3D 并行</td>
+<td>常一起用</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>阶段判断</strong>：问 ZeRO-1/2/3 各切什么（本卡考题）。</li>
+<li><strong>显存计算</strong>：给参数量、卡数，算每卡状态。</li>
+<li><strong>通信</strong>：问 ZeRO-3 为什么通信多。</li>
+<li><strong>与 DDP 对比</strong>：问每卡副本/分片。</li>
+<li><strong>offload</strong>：问 CPU/NVMe 卸载。</li>
+<li><strong>组合并行</strong>：问 TP/PP/DP/ZeRO 怎么摆。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>为什么 Adam 的状态这么大？</strong>
+Adam 为每个参数存一阶矩 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">m</span></span></span></span> 和二阶矩 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span></span></span></span>，FP32 各 4 字节，共 8 字节；加上 FP16 权重 2 字节、梯度 2 字节、FP32 主权重 4 字节，约 16 字节/参数。优化器状态占大头。</p>
+</li>
+<li>
+<p><strong>ZeRO-1 的通信模式是什么？</strong>
+反向算完梯度后做 Reduce-Scatter，把梯度分片到各卡；更新时每卡只更新自己负责的优化器状态和参数分片；前向需要 All-Gather 参数。通信量与 DDP 同阶，但显存大降。</p>
+</li>
+<li>
+<p><strong>ZeRO-3 为什么通信最多？</strong>
+参数也分片，前向每层要 All-Gather 完整参数，反向再 All-Gather 一次并 Reduce-Scatter 梯度；每层都通信，频率高。适合带宽好的集群。</p>
+</li>
+<li>
+<p><strong>ZeRO-Offload 怎么工作？</strong>
+把优化器状态/梯度放到 CPU 内存，GPU 只保留计算所需的部分；用 PCIe/NVLink 传输。省显存但受 CPU-GPU 带宽限制，适合单卡/少卡。</p>
+</li>
+<li>
+<p><strong>FSDP 和 ZeRO-3 的区别？</strong>
+思想相同：参数、梯度、优化器状态分片，按需 All-Gather。FSDP 是 PyTorch 原生实现，ZeRO 是 DeepSpeed 的实现；细节（分片粒度、通信调度）不同。</p>
+</li>
+<li>
+<p><strong>ZeRO 和模型并行怎么选？</strong>
+模型单卡放得下、只是优化器状态大 → ZeRO-1/2；参数都放不下 → ZeRO-3/TP/PP；跨机带宽差 → PP/DP，TP 留机内。实际常组合使用。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>13B 模型 FP16+Adam，每参数多少字节？DDP 每卡多少？</p>
+<details><summary>答案</summary><div class="details-body">约 16B/参；<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">13</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">16</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">208</span></span></span></span>GB/卡。</div></details>
+</li>
+<li>
+<p>ZeRO-2 切了哪些状态？</p>
+<details><summary>答案</summary><div class="details-body">优化器状态 + 梯度；参数仍完整。</div></details>
+</li>
+<li>
+<p>为什么 ZeRO-3 通信最多？</p>
+<details><summary>答案</summary><div class="details-body">参数也分片，前向/反向每层都要 All-Gather。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">5 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 3 日 第 4 题</span><span class="qr-type">单选</span><span class="qr-text">ZeRO-1 切优化器状态，ZeRO-2 加梯度，ZeRO-3 再加模型参数。</span></li><li class="qrow"><span class="qr-no">9 月 23 日 第 2 题</span><span class="qr-type">单选</span><span class="qr-text">数据并行：每张卡放一份完整模型，分别吃不同的小批量数据，再同步梯度。</span></li><li class="qrow"><span class="qr-no">9 月 16 日 第 6 题</span><span class="qr-type">单选</span><span class="qr-text">ZeRO-3 比 ZeRO-1 多切梯度与参数。</span></li><li class="qrow"><span class="qr-no">9 月 11 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">SGD 状态少、Adam 两矩占显存、8-bit 量化省内存、ZeRO 分片降单卡占用。</span></li><li class="qrow"><span class="qr-no">9 月 2 日 第 18 题</span><span class="qr-type">多选</span><span class="qr-text">TP+梯度累积、梯度压缩/异步可降通信；扩 batch 与逐层小包不行。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="data-curation.html"><small>大模型与工程 上一张</small>← SFT 数据清洗：去重、质量与多样性</a>
+  <a class="next" href="emergent-abilities.html"><small>大模型与工程 下一张</small>涌现能力（Emergent Abilities） →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+
+
+</body>
+</html>

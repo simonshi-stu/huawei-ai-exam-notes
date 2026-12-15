@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IEEE 浮点数：表示、精度与运算 · AI 学习站</title>
+<meta name="description" content="IEEE 754 浮点数用「符号 + 指数 + 尾数」表示：指数决定范围，尾数决定精度。FP32 有 8 位指数、23 位尾数；FP16 是 5 位指数、10 位尾数；BF16…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/numerical.html">数值计算</a> <span>/</span> <b>IEEE 浮点数：表示、精度与运算</b></nav>
+<h1 class="card-title">IEEE 浮点数：表示、精度与运算</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#06b6d4" href="../category/numerical.html">🔢 数值计算</a>
+  <a class="count" href="#exam-qs">考过 <b>4</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=IEEE754">IEEE754</a><a class="tag" href="../../search.html?q=%E6%B5%AE%E7%82%B9%E6%95%B0">浮点数</a><a class="tag" href="../../search.html?q=%E6%9C%BA%E5%99%A8%E7%B2%BE%E5%BA%A6">机器精度</a><a class="tag" href="../../search.html?q=%E8%88%8D%E5%85%A5">舍入</a><a class="tag" href="../../search.html?q=%E7%BB%93%E5%90%88%E5%BE%8B">结合律</a><a class="tag" href="../../search.html?q=FP16">FP16</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>IEEE 754 浮点数用「符号 + 指数 + 尾数」表示：指数决定范围，尾数决定精度。FP32 有 8 位指数、23 位尾数；FP16 是 5 位指数、10 位尾数；BF16 是 8 位指数、7 位尾数。机器精度 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">ϵ</span></span></span></span> 是满足 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.5782em;vertical-align:-0.0391em;"></span><span class="mord mathnormal">ϵ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">&gt;</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span> 的最小正数，决定相对舍入误差量级。浮点加法不满足结合律，很多十进制小数（如 0.1）不能精确表示，所以 <code>0.1+0.2 != 0.3</code>。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<p><img src="assets/floating-point/fig1-layout.svg" alt="IEEE 浮点位布局" loading="lazy"></p>
+<p>读图要点：</p>
+<ul>
+<li>每个数由符号位 S、指数位 E、尾数位 M 组成。</li>
+<li>指数位越多，能表示的范围越大；尾数位越多，精度越高。</li>
+<li>FP32 与 BF16 的指数位都是 8，范围相同；BF16 尾数只有 7 位，精度低。</li>
+<li>FP16 指数只有 5 位，范围窄，容易上溢/下溢。</li>
+</ul>
+<h3>换个说法</h3>
+<p>计算机里的小数只保留有限位，每算一步都可能舍入一次，步数多了误差会攒起来。两个例子：</p>
+<p><strong>例子一：误差累积。</strong> 转角 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">7</span></span></span></span></span></span></span></span></span></span></span></span> 时 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mop">cos</span></span></span></span> 值是 0.999999999999995。FP32 只有约 7 位有效数字，直接把它存成 1。即使用 FP64，每乘一次也有约 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">16</span></span></span></span></span></span></span></span></span></span></span></span> 的舍入误差，方向不固定。旋转矩阵连乘一千万次后，列的长度不再是 1，矩阵不再是标准的旋转（实际模拟见 <a href="rotation-quaternion-slerp.md">rotation-quaternion-slerp</a> 图 2：FP32 下列长约 0.976）。工程做法是隔一段时间重新正交化，或者直接按总角度 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mord mathnormal">ϕ</span></span></span></span> 算一次。</p>
+<p><strong>例子二：中间结果落盘。</strong> 假设只能存 3 位有效数字，输入 1.23，偏置 0.004。</p>
+<ul>
+<li>分两步：先加得 1.234，写回内存时舍入成 1.23，偏置的作用丢了；激活函数拿到的是 1.23。</li>
+<li>融合成一步：1.234 留在高精度寄存器里直接送进激活函数，只在最后舍入一次。</li>
+</ul>
+<p>所以把几个小算子融合，除了快，还少了几次舍入（见 <a href="kernel-fusion.md">kernel-fusion</a>）。舍入误差没有固定方向，说「必然抵消」「必然放大到溢出」「必然越转越快」的都不对。</p>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>数值计算</strong>：科学计算、深度学习。</li>
+<li><strong>混合精度</strong>：FP16/BF16 加速、省显存。</li>
+<li><strong>数值稳定</strong>：避免上溢/下溢/相消。</li>
+<li><strong>不适用</strong>：需要精确十进制（金融）用定点/十进制库。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>格式</th>
+<th>指数位</th>
+<th>尾数位</th>
+<th>范围</th>
+<th>精度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FP32</td>
+<td>8</td>
+<td>23</td>
+<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.3669em;"></span><span class="mrel">∼</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">±</span><span class="mord mtight">38</span></span></span></span></span></span></span></span></span></span></span></span></td>
+<td>高</td>
+</tr>
+<tr>
+<td>FP16</td>
+<td>5</td>
+<td>10</td>
+<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.3669em;"></span><span class="mrel">∼</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">±</span><span class="mord mtight">5</span></span></span></span></span></span></span></span></span></span></span></span></td>
+<td>中</td>
+</tr>
+<tr>
+<td>BF16</td>
+<td>8</td>
+<td>7</td>
+<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.3669em;"></span><span class="mrel">∼</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">±</span><span class="mord mtight">38</span></span></span></span></span></span></span></span></span></span></span></span></td>
+<td>低</td>
+</tr>
+<tr>
+<td>FP64</td>
+<td>11</td>
+<td>52</td>
+<td><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.3669em;"></span><span class="mrel">∼</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">±</span><span class="mord mtight">308</span></span></span></span></span></span></span></span></span></span></span></span></td>
+<td>最高</td>
+</tr>
+</tbody>
+</table></div>
+<p>选格式要同时看范围（会不会溢出）和精度（尾数够不够）。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>规格化数：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.1413em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">−</span><span class="mord">1</span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8913em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0576em;">S</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord">1.</span><span class="mord mathnormal" style="margin-right:0.109em;">M</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8991em;"></span><span class="mord"><span class="mord">2</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8991em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0576em;">E</span><span class="mbin mtight">−</span><span class="mord text mtight"><span class="mord mtight">bias</span></span></span></span></span></span></span></span></span></span></span></span></span></span></div>
+<p>机器精度：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">ϵ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.938em;"></span><span class="mord"><span class="mord">2</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.938em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mopen mtight">(</span><span class="mord mathnormal mtight">p</span><span class="mbin mtight">−</span><span class="mord mtight">1</span><span class="mclose mtight">)</span></span></span></span></span></span></span></span></span></span></span></span></span></div>
+<p>其中 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">p</span></span></span></span> 是尾数位数（含隐含 1）。FP32 的 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4831em;"></span><span class="mord mathnormal">ϵ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">1.19</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">7</span></span></span></span></span></span></span></span></span></span></span></span>，FP16 约 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">9.77</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">4</span></span></span></span></span></span></span></span></span></span></span></span>。</p>
+<p><strong>手算例子</strong>：FP32 的 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.1</span></span></span></span>。</p>
+<ul>
+<li><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.1</span></span></span></span> 的二进制是无限循环 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.0001100110011</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner">…</span></span></span></span>，只能舍入到 24 位有效数字。</li>
+<li><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">0.1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.2</span></span></span></span> 的实际结果约 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.30000000000000004</span></span></span></span>，不等于 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.3</span></span></span></span>。</li>
+<li>这不是 bug，是二进制浮点的表示限制。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>范围由指数决定</strong>：指数位多，范围大。</li>
+<li><strong>精度由尾数决定</strong>：尾数位多，相对误差小。</li>
+<li><strong>机器精度</strong>：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.5782em;vertical-align:-0.0391em;"></span><span class="mord mathnormal">ϵ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">&gt;</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span> 的最小 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">ϵ</span></span></span></span>，约 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.888em;"></span><span class="mord"><span class="mord">2</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.888em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mopen mtight">(</span><span class="mord mathnormal mtight">p</span><span class="mbin mtight">−</span><span class="mord mtight">1</span><span class="mclose mtight">)</span></span></span></span></span></span></span></span></span></span></span></span>。</li>
+<li><strong>加法不结合</strong>：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">b</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">c</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel"><span class="mrel"><span class="mord katex-vbox"><span class="katex-thinbox"><span class="rlap"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="katex-inner"><span class="mord"><span class="mrel"></span></span></span><span class="katex-fix"></span></span></span></span></span><span class="mspace nobreak"></span><span class="mrel">=</span></span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord mathnormal">b</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">c</span><span class="mclose">)</span></span></span></span>（舍入顺序不同）。</li>
+<li><strong>乘法可交换</strong>：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">b</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7778em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">b</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">a</span></span></span></span>（IEEE 规定）。</li>
+<li><strong>特殊值</strong>：<code>inf</code>、<code>NaN</code>、次正规数、±0。</li>
+<li><strong>十进制小数多不能精确表示</strong>：0.1、0.2 等。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>每个十进制小数都能精确表示</td>
+<td>二进制无法精确表示 0.1 等</td>
+<td>很多十进制小数是无限循环</td>
+</tr>
+<tr>
+<td>浮点加法满足结合律</td>
+<td>舍入顺序不同结果不同</td>
+<td>不满足结合律</td>
+</tr>
+<tr>
+<td>机器精度是能表示的最小正数</td>
+<td>它衡量相对精度</td>
+<td>最小正数是下溢阈值</td>
+</tr>
+<tr>
+<td>FP16 范围比 FP32 大</td>
+<td>指数位更少</td>
+<td>FP16 范围更窄</td>
+</tr>
+<tr>
+<td>BF16 精度比 FP16 高</td>
+<td>尾数更少</td>
+<td>BF16 范围大、精度低</td>
+</tr>
+<tr>
+<td>浮点运算完全符合数学律</td>
+<td>只有部分性质成立</td>
+<td>交换/结合要具体看</td>
+</tr>
+<tr>
+<td>0.1+0.2==0.3 在浮点里成立</td>
+<td>二进制舍入</td>
+<td>通常不相等</td>
+</tr>
+<tr>
+<td>单步误差很小时，迭代足够多次后误差会自己周期性抵消</td>
+<td>舍入方向不定，没有抵消机制，总体随步数累积</td>
+<td>长时间迭代要定期校正，如旋转矩阵重正交化</td>
+</tr>
+<tr>
+<td>旋转矩阵反复相乘，舍入必然让元素越来越大直到上溢</td>
+<td>误差可正可负，列长在 1 附近漂移</td>
+<td>典型后果是丧失正交性和单位列长</td>
+</tr>
+<tr>
+<td>舍入误差会系统性地让旋转越转越快</td>
+<td>舍入没有固定偏向；FP32 模拟中转角反而偏小</td>
+<td>误差方向不定，要按具体算法分析</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>位布局</strong>：问 FP32/FP16/BF16 的指数/尾数位。</li>
+<li><strong>机器精度</strong>：问 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">ϵ</span></span></span></span> 的定义/量级。</li>
+<li><strong>运算性质</strong>：问交换/结合/分配是否成立。</li>
+<li><strong>十进制表示</strong>：问 0.1 能否精确表示。</li>
+<li><strong>范围/精度</strong>：问哪种格式范围大/精度高。</li>
+<li><strong>特殊值</strong>：问 inf/NaN/次正规数。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>为什么浮点加法不满足结合律？</strong>
+每次加法都要舍入到有限尾数；不同顺序会把不同的低位丢掉。例如大数加小数再加大数，小数可能被吞掉；先加两个小数再加大量，结果不同。</p>
+</li>
+<li>
+<p><strong>机器精度和最小正数有什么区别？</strong>
+<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">ϵ</span></span></span></span> 是相对精度，满足 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.5782em;vertical-align:-0.0391em;"></span><span class="mord mathnormal">ϵ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">&gt;</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span>；最小正数是可表示的最小非零值（受指数下界限制），远小于 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">ϵ</span></span></span></span>。两者常被混淆。</p>
+</li>
+<li>
+<p><strong>FP16 为什么容易溢出？</strong>
+指数只有 5 位，最大约 65504；大梯度/大激活很容易超过，需要 loss scaling。BF16 指数 8 位，范围与 FP32 相同，不易溢出。</p>
+</li>
+<li>
+<p><strong>BF16 精度低为什么还能训练？</strong>
+训练对相对精度要求没有推理/科学计算那么高，7 位尾数通常够用；范围大避免了 FP16 的溢出问题，所以大模型常用 BF16。</p>
+</li>
+<li>
+<p><strong>什么是次正规数？</strong>
+指数全 0 时，尾数不再带隐含 1，用来表示比最小正规数更小的值；精度更低，但避免突然下溢到 0。FP16 的次正规数范围约 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">6</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">8</span></span></span></span></span></span></span></span></span></span></span></span>。</p>
+</li>
+<li>
+<p><strong>怎么避免浮点误差？</strong>
+用稳定算法（避免相消、成对求和/Kahan）、更高精度、定点/十进制库；比较浮点数用容差，不要用 <code>==</code>。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>FP16 的指数位和尾数位各多少？</p>
+<details><summary>答案</summary><div class="details-body">5 位指数、10 位尾数。</div></details>
+</li>
+<li>
+<p>为什么 <code>0.1+0.2 != 0.3</code>？</p>
+<details><summary>答案</summary><div class="details-body">0.1/0.2 在二进制中是无限循环，存储时已舍入。</div></details>
+</li>
+<li>
+<p>浮点加法满足结合律吗？</p>
+<details><summary>答案</summary><div class="details-body">不满足，舍入顺序会影响结果。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">4 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">12 月 9 日 第 4 题</span><span class="qr-type">单选</span><span class="qr-text">旋转矩阵在有限精度下连乘上千万次，舍入误差随机累积，结果会偏离正交、列长偏离 1，工程上要定期重新正交化。</span></li><li class="qrow"><span class="qr-no">10 月 9 日 第 20 题</span><span class="qr-type">多选</span><span class="qr-text">浮点乘法交换、加法不结合、机器精度决定相对舍入；不是所有十进制小数都能精确表示。</span></li><li class="qrow"><span class="qr-no">9 月 17 日 第 1 题</span><span class="qr-type">单选</span><span class="qr-text">先加小项可避免大数吃小数，舍入误差更小。</span></li><li class="qrow"><span class="qr-no">8 月 19 日 第 13 题</span><span class="qr-type">单选</span><span class="qr-text">小梯度在低精度格式中累加容易下溢为 0。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="sparse-grids.html"><small>数值计算 上一张</small>← 稀疏网格（Sparse Grids）</a>
+  <a class="next" href="conjugate-gradient.html"><small>数值计算 下一张</small>共轭梯度法（CG） →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+
+
+</body>
+</html>

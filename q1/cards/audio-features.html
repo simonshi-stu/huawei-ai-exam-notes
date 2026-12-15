@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>音频特征：从波形到 Mel 频谱图 · AI 学习站</title>
+<meta name="description" content="音频原始波形是一维时序采样。多模态模型最常用二维特征「Mel 频谱图」：先分帧做 STFT 得到时频图，再用 Mel 滤波器组把频率轴压到符合人耳感知的刻度。它保留了时间与频率…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/architectures.html">网络结构</a> <span>/</span> <b>音频特征：从波形到 Mel 频谱图</b></nav>
+<h1 class="card-title">音频特征：从波形到 Mel 频谱图</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#6366f1" href="../category/architectures.html">🏗️ 网络结构</a>
+  <a class="count" href="#exam-qs">考过 <b>1</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=%E9%9F%B3%E9%A2%91">音频</a><a class="tag" href="../../search.html?q=STFT">STFT</a><a class="tag" href="../../search.html?q=Mel%E9%A2%91%E8%B0%B1">Mel频谱</a><a class="tag" href="../../search.html?q=MFCC">MFCC</a><a class="tag" href="../../search.html?q=%E5%A4%9A%E6%A8%A1%E6%80%81">多模态</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>音频原始波形是一维时序采样。多模态模型最常用二维特征「Mel 频谱图」：先分帧做 STFT 得到时频图，再用 Mel 滤波器组把频率轴压到符合人耳感知的刻度。它保留了时间与频率结构，适合 CNN/ViT 处理；MFCC 是在 log-Mel 上再做 DCT 得到的倒谱系数，常用于语音识别。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<p><img src="assets/audio-features/fig1-spectrogram.svg" alt="chirp 信号的 STFT 频谱图" loading="lazy"></p>
+<p>读图要点：</p>
+<ul>
+<li>横轴是时间，纵轴是频率，颜色越亮表示该时频点能量越强。</li>
+<li>chirp 的频率随时间线性上升，在图上表现为一条斜线。</li>
+<li>STFT 先分帧加窗再做 FFT，得到时间×频率的二维表示。</li>
+<li>多模态模型常用 log-Mel 频谱图：在 STFT 基础上再用 Mel 滤波器压缩频率轴。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>语音识别/说话人识别</strong>：Mel/MFCC。</li>
+<li><strong>音频分类/事件检测</strong>：log-Mel + CNN。</li>
+<li><strong>多模态模型</strong>：音频编码器（Whisper、AudioCLIP）。</li>
+<li><strong>音乐生成</strong>：频谱图/梅尔。</li>
+<li><strong>不适用</strong>：需要精确波形重建时，相位信息不能丢。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>表示</th>
+<th>维度</th>
+<th>结构</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>原始波形</td>
+<td>1D，很长</td>
+<td>时序</td>
+<td>端到端模型</td>
+</tr>
+<tr>
+<td>STFT</td>
+<td>2D 时频</td>
+<td>时间×频率</td>
+<td>通用</td>
+</tr>
+<tr>
+<td>Mel 频谱</td>
+<td>2D，频率压缩</td>
+<td>感知刻度</td>
+<td>语音/音频</td>
+</tr>
+<tr>
+<td>MFCC</td>
+<td>2D，倒谱</td>
+<td>去相关</td>
+<td>传统 ASR</td>
+</tr>
+</tbody>
+</table></div>
+<p>Mel 降低频率维度、贴近人耳，计算/存储更高效；原始波形保留相位但很长。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>STFT：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0785em;">X</span><span class="mopen">(</span><span class="mord mathnormal">m</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.3em;vertical-align:-1.25em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.9em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">n</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.25em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">x</span><span class="mopen">(</span><span class="mord mathnormal">n</span><span class="mclose">)</span><span class="mord mathnormal" style="margin-right:0.0269em;">w</span><span class="mopen">(</span><span class="mord mathnormal">n</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.188em;vertical-align:-0.25em;"></span><span class="mord mathnormal">m</span><span class="mord mathnormal" style="margin-right:0.0813em;">H</span><span class="mclose">)</span><span class="mord"><span class="mord mathnormal">e</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.938em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span><span class="mord mtight">2</span><span class="mord mathnormal mtight" style="margin-right:0.0359em;">π</span><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span><span class="mord mathnormal mtight">n</span><span class="mord mtight">/</span><span class="mord mathnormal mtight" style="margin-right:0.109em;">N</span></span></span></span></span></span></span></span></span></span></span></span></span></div>
+<p>Mel 刻度：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">m</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.4em;vertical-align:-0.95em;"></span><span class="mord">2595</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop"><span class="mop">lo<span style="margin-right:0.0139em;">g</span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.207em;"><span style="top:-2.4559em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">10</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2441em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size3">(</span></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">700</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1076em;">f</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size3">)</span></span></span></span></span></span></span></div>
+<p><strong>手算例子</strong>：采样率 16kHz，帧长 25ms、帧移 10ms。</p>
+<ul>
+<li>帧长 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">0.025</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">16000</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">400</span></span></span></span> 个采样点。</li>
+<li>帧移 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">0.01</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">16000</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">160</span></span></span></span> 个采样点。</li>
+<li>1 秒约 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">16000</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">400</span><span class="mclose">)</span><span class="mord">/160</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">98</span></span></span></span> 帧。</li>
+<li>若取 64 个 Mel 滤波器，log-Mel 特征就是 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">98</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">64</span></span></span></span> 的二维图。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>二维时频表示</strong>：时间×频率，适合 CNN/ViT。</li>
+<li><strong>Mel 感知刻度</strong>：低频分辨率高、高频低。</li>
+<li><strong>log 压缩动态范围</strong>：避免大幅值主导。</li>
+<li><strong>帧长/帧移权衡</strong>：帧长决定频率分辨率，帧移决定时间分辨率。</li>
+<li><strong>MFCC 去相关</strong>：DCT 后系数更独立，传统 ASR 常用。</li>
+<li><strong>相位信息</strong>：STFT 有相位，Mel/MFCC 通常丢弃相位。</li>
+<li><strong>可逆性</strong>：Griffin-Lim/声码器可从频谱近似重建波形。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mel 频谱是一维的</td>
+<td>Mel 频谱保留时间帧和频率通道两个维度</td>
+<td>log-Mel 是时间×频率的二维特征</td>
+</tr>
+<tr>
+<td>Mel 刻度是线性的</td>
+<td>Mel 刻度按人耳感知压缩频率</td>
+<td>低频分辨率高、高频分辨率低</td>
+</tr>
+<tr>
+<td>MFCC 就是 Mel 频谱</td>
+<td>MFCC 还要对 log-Mel 做 DCT 去相关</td>
+<td>MFCC 是倒谱系数，Mel 频谱是时频表示</td>
+</tr>
+<tr>
+<td>原始波形不能直接进模型</td>
+<td>端到端模型可以直接吃波形</td>
+<td>Mel 只是最常用的前端，不是唯一选择</td>
+</tr>
+<tr>
+<td>频谱图丢失全部相位</td>
+<td>STFT 保留相位，Mel/MFCC 常丢弃相位</td>
+<td>是否丢相位取决于特征表示</td>
+</tr>
+<tr>
+<td>帧长越大时间分辨率越高</td>
+<td>帧长越大频率分辨率越高、时间分辨率越低</td>
+<td>帧长和帧移要在时频分辨率间权衡</td>
+</tr>
+<tr>
+<td>音频特征只能用于语音</td>
+<td>音乐、事件检测、多模态都用音频特征</td>
+<td>音频特征适用于语音、音乐和环境声</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>特征选择</strong>：多模态模型最常用 log-Mel 频谱图，语音识别也常用 MFCC。</li>
+<li><strong>STFT</strong>：分帧加窗后做 FFT，得到时间×频率的复数谱。</li>
+<li><strong>Mel 刻度</strong>：用 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">m</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">2595</span><span class="mord mathnormal" style="margin-right:0.0197em;">l</span><span class="mord mathnormal">o</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">g</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">10</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.1076em;">f</span><span class="mord">/700</span><span class="mclose">)</span></span></span></span> 把线性频率压到感知刻度。</li>
+<li><strong>MFCC</strong>：在 log-Mel 上做 DCT，取前若干系数，传统 GMM-HMM 常用。</li>
+<li><strong>帧长/帧移</strong>：帧长决定频率分辨率，帧移决定时间分辨率。</li>
+<li><strong>多模态接入</strong>：音频编码器输出帧级特征，经投影/池化变成 token 与文本对齐。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>为什么人耳对低频更敏感？</strong>
+耳蜗的基底膜在低频处频率选择性更细，Mel 刻度模拟这种感知：低频间隔小、高频间隔大。语音的关键信息（基频、共振峰）多在低频。</p>
+</li>
+<li>
+<p><strong>STFT 的窗长怎么选？</strong>
+窗长决定频率分辨率（<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord">Δ</span><span class="mord mathnormal" style="margin-right:0.1076em;">f</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1/</span><span class="mord mathnormal" style="margin-right:0.1389em;">T</span></span></span></span>）和时间分辨率（<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord">Δ</span><span class="mord mathnormal">t</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">T</span></span></span></span>），二者矛盾（不确定性原理）。语音常用 20~40ms。</p>
+</li>
+<li>
+<p><strong>MFCC 的 DCT 有什么用？</strong>
+对 log-Mel 做 DCT 去相关、压缩维度，取前 13~20 个系数；传统 GMM-HMM 假设对角协方差，DCT 让特征更独立。</p>
+</li>
+<li>
+<p><strong>Whisper 用什么特征？</strong>
+Whisper 用 80/128 通道的 log-Mel 频谱图，帧长 25ms、帧移 10ms，再送 Transformer 编码器。</p>
+</li>
+<li>
+<p><strong>音频怎么接入多模态 LLM？</strong>
+音频编码器（Whisper/CLAP）输出帧级特征，经投影/池化变成 token，与文本 token 拼接或交叉注意力；也有直接用音频 token 的模型。</p>
+</li>
+<li>
+<p><strong>频谱图和波形哪个更好？</strong>
+端到端波形模型（WaveNet、wav2vec）保留相位/细节；频谱图+CNN 计算高效、可利用图像架构。选择看任务/数据/算力。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>16kHz、帧长 25ms，一帧多少采样点？</p>
+<details><summary>答案</summary><div class="details-body"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">0.025</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">16000</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">400</span></span></span></span>。</div></details>
+</li>
+<li>
+<p>Mel 刻度和线性频率的区别？</p>
+<details><summary>答案</summary><div class="details-body">Mel 低频细、高频粗，贴近人耳。</div></details>
+</li>
+<li>
+<p>MFCC 比 log-Mel 多了什么步骤？</p>
+<details><summary>答案</summary><div class="details-body">DCT 去相关/降维。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">1 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">9 月 16 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">多模态音频最常用 Mel 频谱图。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="object-detection-loss.html"><small>网络结构 上一张</small>← 目标检测定位损失：IoU、GIoU、DIoU 与 CIoU</a>
+  <span></span>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+
+
+</body>
+</html>

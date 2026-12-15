@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM Agent：ReAct、规划与工具调用 · AI 学习站</title>
+<meta name="description" content="LLM Agent 让模型在「推理—行动—观察」循环里使用工具、访问记忆、分解任务，直到完成目标。ReAct 是 Reasoning + Acting：先想一步、再调工具、看结…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/llm-engineering.html">大模型与工程</a> <span>/</span> <b>LLM Agent：ReAct、规划与工具调用</b></nav>
+<h1 class="card-title">LLM Agent：ReAct、规划与工具调用</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
+  <a class="count" href="#exam-qs">考过 <b>5</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=Agent">Agent</a><a class="tag" href="../../search.html?q=ReAct">ReAct</a><a class="tag" href="../../search.html?q=%E4%BB%BB%E5%8A%A1%E5%88%86%E8%A7%A3">任务分解</a><a class="tag" href="../../search.html?q=%E5%B7%A5%E5%85%B7%E8%B0%83%E7%94%A8">工具调用</a><a class="tag" href="../../search.html?q=%E8%AE%B0%E5%BF%86">记忆</a><a class="tag" href="../../search.html?q=%E5%A4%9A%E6%99%BA%E8%83%BD%E4%BD%93">多智能体</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>LLM Agent 让模型在「推理—行动—观察」循环里使用工具、访问记忆、分解任务，直到完成目标。ReAct 是 Reasoning + Acting：先想一步、再调工具、看结果、继续想。复杂任务要自顶向下拆成可执行子任务；工具要写清说明、校验参数、处理错误，限流只能防滥用，不能减少单次调用错误。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<div class="mermaid-wrap"><pre class="mermaid">flowchart LR
+  G[目标] --&gt; P[规划/分解]
+  P --&gt; R[Reasoning：下一步做什么]
+  R --&gt; A[Acting：调用工具]
+  A --&gt; O[观察结果]
+  O --&gt; M[记忆/状态]
+  M --&gt; R
+  R --&gt;|完成| F[输出]
+</pre></div>
+<p>读图要点：</p>
+<ul>
+<li>Agent 不是一次生成，而是循环：想 → 做 → 看 → 再想。</li>
+<li>工具是「手脚」：搜索、计算器、数据库、代码执行；模型负责决定何时调用。</li>
+<li>记忆保存历史/中间结果，避免重复劳动。</li>
+<li>规划把大目标拆成子任务，执行中根据观察调整。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>需要外部信息/动作</strong>：查数据库、发邮件、跑代码、订票。</li>
+<li><strong>多步任务</strong>：研究报告、数据分析、运维排障。</li>
+<li><strong>长流程自动化</strong>：客服工单、RAG+工具、代码修复。</li>
+<li><strong>不适用</strong>：单轮问答（直接 LLM 更快）、高风险不可逆操作（要人工确认）、工具不可靠/无校验。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方式</th>
+<th>能力</th>
+<th>可靠性</th>
+<th>成本</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>单次 Prompt</td>
+<td>仅模型内部知识</td>
+<td>幻觉/无法行动</td>
+<td>低</td>
+</tr>
+<tr>
+<td>RAG</td>
+<td>检索外部知识</td>
+<td>依赖召回</td>
+<td>中</td>
+</tr>
+<tr>
+<td>Agent</td>
+<td>工具+多步+反馈</td>
+<td>可校验/可重试</td>
+<td>高</td>
+</tr>
+<tr>
+<td>多 Agent</td>
+<td>分工/并行</td>
+<td>协调复杂</td>
+<td>最高</td>
+</tr>
+</tbody>
+</table></div>
+<p>Agent 的优势是「能行动、能根据结果调整」；代价是延迟、成本、错误累积和工具安全。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>ReAct 轨迹：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">a</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">o</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">a</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">o</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner">…</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.1389em;">T</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span></span></div>
+<p>其中 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span></span></span></span> 是推理、<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">a</span></span></span></span> 是动作、<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">o</span></span></span></span> 是观察。策略目标是最大化任务成功率/回报。</p>
+<p><strong>手算例子</strong>：一个 3 步任务，每步工具成功率 0.9。</p>
+<ul>
+<li>全链成功率 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">0.</span><span class="mord"><span class="mord">9</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">3</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.729</span></span></span></span>。</li>
+<li>若每步有校验+重试一次，单步成功率 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0641em;vertical-align:-0.25em;"></span><span class="mord">0.9</span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.99</span></span></span></span>，全链 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">0.9</span><span class="mord"><span class="mord">9</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">3</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.970</span></span></span></span>。</li>
+<li>这说明校验/重试对多步 Agent 的可靠性影响很大。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>ReAct 交替推理与行动</strong>：不是先想完再做，而是边做边想。</li>
+<li><strong>自顶向下分解</strong>：先拆高层子任务，再逐步细化，可有中间层。</li>
+<li><strong>工具说明要清晰</strong>：功能、参数、返回、错误类型都要写。</li>
+<li><strong>参数校验/结果校验</strong>：调用前检查类型/范围，调用后验证结果。</li>
+<li><strong>错误处理</strong>：重试、换工具、回退、请求人工。</li>
+<li><strong>限流防滥用</strong>：控制调用频率，但不提升单次正确性。</li>
+<li><strong>记忆管理</strong>：短期上下文 + 长期向量库，注意摘要/检索/遗忘。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ReAct 是 Read + Act</td>
+<td>它是 Reasoning + Acting</td>
+<td>ReAct = 推理 + 行动</td>
+</tr>
+<tr>
+<td>任务必须一次拆到原子动作</td>
+<td>可以有中间层/层次分解</td>
+<td>自顶向下逐步细化</td>
+</tr>
+<tr>
+<td>计划制定后不能改</td>
+<td>执行要根据反馈调整</td>
+<td>计划是可迭代的</td>
+</tr>
+<tr>
+<td>限流能减少工具调用错误</td>
+<td>它只控制频率</td>
+<td>校验/说明/重试才减少错误</td>
+</tr>
+<tr>
+<td>Agent 不需要记忆</td>
+<td>多步任务要保存中间状态</td>
+<td>记忆是核心组件</td>
+</tr>
+<tr>
+<td>工具越多越好</td>
+<td>工具多增加选择错误/安全风险</td>
+<td>按需接入、清晰描述</td>
+</tr>
+<tr>
+<td>Agent 一定比单次 Prompt 好</td>
+<td>简单任务 Agent 更慢更贵</td>
+<td>按任务复杂度选择</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>ReAct 定义</strong>：问名字来源/循环。</li>
+<li><strong>任务分解</strong>：问自顶向下/层次化。</li>
+<li><strong>工具调用</strong>：问如何减少错误（说明、校验、重试）。</li>
+<li><strong>记忆</strong>：问短期/长期记忆。</li>
+<li><strong>多 Agent</strong>：问分工/通信/协调。</li>
+<li><strong>安全</strong>：问权限/人工确认/不可逆操作。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>ReAct 和 Chain-of-Thought 的区别？</strong>
+CoT 只在内部推理，不行动；ReAct 把推理和工具调用交替，能获取外部信息、根据观察修正。CoT 适合纯推理，ReAct 适合需要外部动作的任务。</p>
+</li>
+<li>
+<p><strong>任务分解的粒度怎么定？</strong>
+子任务要「可执行、可验证、便于管理」：太大难以下手，太小调用开销高。通常按工具/里程碑分解，允许中间层；执行中根据反馈再细化。</p>
+</li>
+<li>
+<p><strong>工具调用为什么容易出错？</strong>
+模型可能选错工具、填错参数、误解返回；工具描述不清、参数类型/范围不明确会放大错误。解决：schema 校验、few-shot 示例、结果验证、重试/回退。</p>
+</li>
+<li>
+<p><strong>Agent 的记忆怎么设计？</strong>
+短期用上下文窗口保存最近轨迹；长期用向量库/数据库检索历史；中间结果可摘要压缩。要注意遗忘/冲突/隐私，避免记忆污染。</p>
+</li>
+<li>
+<p><strong>多 Agent 系统怎么协调？</strong>
+角色分工（规划者/执行者/评审者）、共享黑板/消息总线、任务队列、投票/仲裁。代价是通信成本、死锁、责任不清；简单任务不需要多 Agent。</p>
+</li>
+<li>
+<p><strong>Agent 的安全边界？</strong>
+最小权限、工具白名单、危险操作人工确认、沙箱执行、审计日志、预算/速率限制。不可逆操作（转账、删除）必须有人工兜底。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>ReAct 的循环包含哪三步？</p>
+<details><summary>答案</summary><div class="details-body">推理（Reasoning）→ 行动（Acting）→ 观察（Observation），循环直到完成。</div></details>
+</li>
+<li>
+<p>为什么限流不能减少工具调用错误？</p>
+<details><summary>答案</summary><div class="details-body">限流只控制频率，不检查参数/语义/结果，单次调用仍可能错。</div></details>
+</li>
+<li>
+<p>多步任务为什么需要校验/重试？</p>
+<details><summary>答案</summary><div class="details-body">每步都有失败概率，错误会累积；校验/重试能显著提高全链成功率。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">5 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">10 月 28 日 第 4 题</span><span class="qr-type">单选</span><span class="qr-text">ReAct = Reasoning + Acting，交替推理与行动。</span></li><li class="qrow"><span class="qr-no">10 月 28 日 第 8 题</span><span class="qr-type">单选</span><span class="qr-text">任务分解应自顶向下，把难题拆成可执行、可管理的子任务。</span></li><li class="qrow"><span class="qr-no">10 月 28 日 第 9 题</span><span class="qr-type">单选</span><span class="qr-text">限流只控制调用频率，不能减少单次调用的参数/语义错误；其余三项都能降低错误。</span></li><li class="qrow"><span class="qr-no">9 月 16 日 第 9 题</span><span class="qr-type">单选</span><span class="qr-text">长期记忆常用向量数据库+语义检索。</span></li><li class="qrow"><span class="qr-no">9 月 4 日 第 20 题</span><span class="qr-type">多选</span><span class="qr-text">多 Agent 要处理依赖、可并行时由最慢决定；不是失败更快/全部串行。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="inference-memory.html"><small>大模型与工程 上一张</small>← 推理显存构成与峰值估算</a>
+  <a class="next" href="data-curation.html"><small>大模型与工程 下一张</small>SFT 数据清洗：去重、质量与多样性 →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/mermaid.min.js"></script>
+<script src="../../assets/mermaid-init.js"></script>
+
+</body>
+</html>

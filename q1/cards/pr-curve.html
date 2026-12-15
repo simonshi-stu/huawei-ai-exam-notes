@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR 曲线与不平衡分类 · AI 学习站</title>
+<meta name="description" content="PR 曲线以 Recall 为横轴、Precision 为纵轴，遍历所有阈值，展示「抓回正例」与「判正可信度」的权衡；曲线下面积 AP 综合了两者。正类极稀少时，ROC 的 F…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/evaluation.html">模型评估</a> <span>/</span> <b>PR 曲线与不平衡分类</b></nav>
+<h1 class="card-title">PR 曲线与不平衡分类</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#ec4899" href="../category/evaluation.html">📏 模型评估</a>
+  <a class="count" href="#exam-qs">考过 <b>1</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=PR%E6%9B%B2%E7%BA%BF">PR曲线</a><a class="tag" href="../../search.html?q=Precision">Precision</a><a class="tag" href="../../search.html?q=Recall">Recall</a><a class="tag" href="../../search.html?q=AP">AP</a><a class="tag" href="../../search.html?q=%E7%B1%BB%E5%88%AB%E4%B8%8D%E5%B9%B3%E8%A1%A1">类别不平衡</a><a class="tag" href="../../search.html?q=AUC">AUC</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>PR 曲线以 Recall 为横轴、Precision 为纵轴，遍历所有阈值，展示「抓回正例」与「判正可信度」的权衡；曲线下面积 AP 综合了两者。正类极稀少时，ROC 的 FPR 分母（大量 TN）会让曲线显得乐观，而 PR 的 Precision 分母直接含 FP，更能暴露误报，所以罕见事件优先看 PR-AUC。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<p><img src="assets/pr-curve/fig1-pr.svg" alt="不平衡数据上的 PR 曲线" loading="lazy"></p>
+<p>读图要点：</p>
+<ul>
+<li>正类只有 50/1000（5%），蓝色是 PR 曲线，红色虚线是随机基线（约等于正类比例 5%）。</li>
+<li>曲线越靠右上，说明同一 Recall 下 Precision 越高。</li>
+<li>阈值降低：Recall 升、Precision 通常降；阈值升高则相反。</li>
+<li>正类极少时，PR 曲线的基线很低，模型好坏一目了然；ROC 的基线仍是 0.5，容易显得「还不错」。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>罕见事件检测</strong>：欺诈、疾病、缺陷、故障。</li>
+<li><strong>信息检索/推荐</strong>：Top-k 结果的相关性。</li>
+<li><strong>不平衡分类的模型选择</strong>：比较不同模型在同一 Recall 下的 Precision。</li>
+<li><strong>不适用</strong>：正负较平衡、关心整体排序（ROC-AUC 更常用）；多分类需按类/平均。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>指标</th>
+<th>横轴</th>
+<th>纵轴</th>
+<th>不平衡敏感性</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ROC</td>
+<td>FPR=FP/(FP+TN)</td>
+<td>TPR</td>
+<td>低（TN 大时 FPR 小）</td>
+</tr>
+<tr>
+<td>PR</td>
+<td>Recall=TP/(TP+FN)</td>
+<td>Precision=TP/(TP+FP)</td>
+<td>高（FP 直接进分母）</td>
+</tr>
+<tr>
+<td>Accuracy</td>
+<td>—</td>
+<td>—</td>
+<td>极低（全判负也高）</td>
+</tr>
+</tbody>
+</table></div>
+<p>正类稀少时，即使 FP 数量很大，FPR 也可能很小；Precision 会立刻掉下来。关心正类质量时用 PR。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.1297em;vertical-align:-0.7693em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">F</span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.7693em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0077em;">R</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.1297em;vertical-align:-0.7693em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">F</span><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.7693em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></div>
+<p>AP（PR 曲线下面积，常用插值/阶梯积分）：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord"><span class="mord mathrm">AP</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.3em;vertical-align:-1.25em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.9em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">n</span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.25em;"><span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0077em;">R</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0077em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">n</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0077em;">R</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0077em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">n</span><span class="mbin mtight">−</span><span class="mord mtight">1</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2083em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">n</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></span></div>
+<p><strong>手算例子</strong>：TP=20，FP=80，FN=5。</p>
+<ul>
+<li>Precision <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.3669em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">20/100</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.20</span></span></span></span>。</li>
+<li>Recall <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.3669em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">20/25</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.80</span></span></span></span>。</li>
+<li>随机基线约等于正类比例 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">25/105</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.238</span></span></span></span>？更准确地基线是整体正类率；若数据中正类占 5%，基线约 0.05。</li>
+<li>同一 Recall=0.8 下，若另一个模型 Precision=0.35，则它的 PR 曲线更高。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>PR 曲线依赖正类比例</strong>：换数据集/先验，曲线会变；ROC 对类别比例不敏感。</li>
+<li><strong>AP 是曲线下面积</strong>：越接近 1 越好；基线约等于正类比例。</li>
+<li><strong>阈值权衡</strong>：降阈值提 Recall、降 Precision；反之亦然。</li>
+<li><strong>适合罕见事件</strong>：FP 直接进 Precision 分母，误报多就掉。</li>
+<li><strong>不平衡时 Accuracy 失真</strong>：全判负也可能很高。</li>
+<li><strong>多分类要平均</strong>：macro/micro/weighted，按类算 PR 再平均。</li>
+<li><strong>与 ROC 互补</strong>：整体排序看 ROC，正类质量看 PR。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>不平衡时 ROC 一定最好</td>
+<td>FPR 分母大，ROC 偏乐观</td>
+<td>罕见事件优先 PR</td>
+</tr>
+<tr>
+<td>PR 曲线的横轴是 FPR</td>
+<td>横轴是 Recall</td>
+<td>横轴 Recall，纵轴 Precision</td>
+</tr>
+<tr>
+<td>AP 的随机基线是 0.5</td>
+<td>基线约等于正类比例</td>
+<td>基线随正类率变</td>
+</tr>
+<tr>
+<td>Precision 高就说明 Recall 高</td>
+<td>两者此消彼长</td>
+<td>要看曲线/阈值</td>
+</tr>
+<tr>
+<td>只要 TPR 高，Precision 一定高</td>
+<td>FP 多时 Precision 低</td>
+<td>两者独立计算</td>
+</tr>
+<tr>
+<td>Accuracy 高就说明罕见类检测好</td>
+<td>全判负也高</td>
+<td>用 PR/Recall</td>
+</tr>
+<tr>
+<td>PR 曲线不受数据分布影响</td>
+<td>它依赖正类比例</td>
+<td>换先验曲线会变</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>指标选择</strong>：罕见事件/关心正类 → PR；平衡/整体排序 → ROC。</li>
+<li><strong>手算 P/R</strong>：给混淆矩阵，算 Precision/Recall/AP。</li>
+<li><strong>曲线比较</strong>：同一 Recall 下比 Precision。</li>
+<li><strong>基线</strong>：问 AP 的随机基线（正类比例）。</li>
+<li><strong>阈值</strong>：问降阈值对 P/R 的影响。</li>
+<li><strong>多分类</strong>：问 macro/micro 平均。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>为什么不平衡时 ROC 会乐观？</strong>
+FPR=FP/(FP+TN)，TN 极大时 FP 再多，FPR 仍然小；曲线贴着纵轴，AUC 看起来高。Precision=TP/(TP+FP) 直接受 FP 影响，PR 曲线会明显下降。</p>
+</li>
+<li>
+<p><strong>AP 和 ROC-AUC 能互相换算吗？</strong>
+不能。它们对不同方面的排序质量敏感；同一模型可能 ROC-AUC 高但 AP 低。要按业务目标选择。</p>
+</li>
+<li>
+<p><strong>PR 曲线的基线为什么是正类比例？</strong>
+随机分类器在任意阈值下，Precision 的期望等于正类比例（TP/预测正 ≈ 正类率）。所以 AP 的基线不是 0.5，而是 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">π</span></span></span></span>。</p>
+</li>
+<li>
+<p><strong>怎么选阈值？</strong>
+按业务代价：固定 Recall（如 0.9）取最高 Precision；或最大化 F1；或最小化期望误报/漏报代价。PR 曲线帮助看不同阈值下的权衡。</p>
+</li>
+<li>
+<p><strong>多分类的 PR 怎么算？</strong>
+对每个类做 one-vs-rest，算 P/R/AP，再 macro（各类平均）、micro（全局计数）、weighted（按支持度）平均。类别不平衡时 macro 更能反映小类。</p>
+</li>
+<li>
+<p><strong>PR 曲线和 ROC 曲线哪个更稳？</strong>
+ROC 对类别比例不敏感，跨数据集比较更稳；PR 对先验敏感，但更贴近罕见事件的实际体验。报告时最好两个都给，并说明数据分布。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>TP=30，FP=70，FN=10，求 P/R。</p>
+<details><summary>答案</summary><div class="details-body">P=30/100=0.3；R=30/40=0.75。</div></details>
+</li>
+<li>
+<p>正类占 1%，AP 的随机基线约多少？</p>
+<details><summary>答案</summary><div class="details-body">约 0.01。</div></details>
+</li>
+<li>
+<p>为什么罕见事件更该看 PR？</p>
+<details><summary>答案</summary><div class="details-body">FPR 分母 TN 太大，ROC 偏乐观；Precision 直接受 FP 影响。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">1 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">10 月 28 日 第 18 题</span><span class="qr-type">多选</span><span class="qr-text">正类极少时 Precision 易低、Accuracy 虚高；严阈值提精度降召回；PR-AUC 更敏感。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="r-squared.html"><small>模型评估 上一张</small>← 决定系数 R²</a>
+  <span></span>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+
+
+</body>
+</html>

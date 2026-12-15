@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>推理延迟优化：KV Cache、量化与批处理 · AI 学习站</title>
+<meta name="description" content="单 token 生成延迟由「每步要读多少数据、算多少」决定。KV Cache 避免重复计算历史 K/V；FlashAttention 减少 HBM 读写；INT8/INT4 量…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/llm-engineering.html">大模型与工程</a> <span>/</span> <b>推理延迟优化：KV Cache、量化与批处理</b></nav>
+<h1 class="card-title">推理延迟优化：KV Cache、量化与批处理</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
+  <a class="count" href="#exam-qs">考过 <b>2</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=%E6%8E%A8%E7%90%86%E5%BB%B6%E8%BF%9F">推理延迟</a><a class="tag" href="../../search.html?q=KV%20Cache">KV Cache</a><a class="tag" href="../../search.html?q=FlashAttention">FlashAttention</a><a class="tag" href="../../search.html?q=%E9%87%8F%E5%8C%96">量化</a><a class="tag" href="../../search.html?q=Continuous%20Batching">Continuous Batching</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>单 token 生成延迟由「每步要读多少数据、算多少」决定。KV Cache 避免重复计算历史 K/V；FlashAttention 减少 HBM 读写；INT8/INT4 量化降低权重带宽；GQA/MLA 减少 KV 体积；这些都能降延迟。增大 batch/continuous batching 主要提升吞吐，单请求延迟不一定下降，甚至可能因排队变差。投机解码用小模型草稿+大模型验证，也能降延迟。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<p><img src="assets/inference-latency/fig1-latency.svg" alt="自回归推理的累计延迟" loading="lazy"></p>
+<p>读图要点：</p>
+<ul>
+<li>第 1 个 token 的延迟是 TTFT，本例 300ms，包含排队、prefill 和首 token 解码。</li>
+<li>之后每多一个 token 增加 TPOT≈25ms，曲线斜率就是 TPOT。</li>
+<li>第 80 个 token 时累计约 2275ms；生成长度是延迟的主要放大器。</li>
+<li>优化 TTFT 靠 prefill/排队，优化 TPOT 靠 decode 的访存与批处理。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>在线交互</strong>：聊天、客服，重 TTFT/TPOT。</li>
+<li><strong>长上下文</strong>：KV 压缩、PagedAttention、稀疏注意力。</li>
+<li><strong>端侧</strong>：量化、蒸馏、小模型。</li>
+<li><strong>高并发</strong>：continuous batching、PagedAttention、多卡 TP。</li>
+<li><strong>不适用</strong>：离线批处理更关心吞吐，可牺牲单请求延迟。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>手段</th>
+<th>作用</th>
+<th>对延迟</th>
+<th>对吞吐</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>KV Cache</td>
+<td>避免重算历史</td>
+<td>降 TPOT</td>
+<td>升</td>
+</tr>
+<tr>
+<td>FlashAttention</td>
+<td>减少 HBM 读写</td>
+<td>降</td>
+<td>升</td>
+</tr>
+<tr>
+<td>量化</td>
+<td>降带宽/算力</td>
+<td>降</td>
+<td>升</td>
+</tr>
+<tr>
+<td>GQA/MLA</td>
+<td>降 KV 体积</td>
+<td>降</td>
+<td>升</td>
+</tr>
+<tr>
+<td>Continuous batching</td>
+<td>填满 GPU</td>
+<td>单请求可能升</td>
+<td>大升</td>
+</tr>
+<tr>
+<td>投机解码</td>
+<td>减少串行步数</td>
+<td>降</td>
+<td>视实现</td>
+</tr>
+</tbody>
+</table></div>
+<p>加 GPU 提升算力，但 decode 是带宽受限，算力未必用得上；要先定位瓶颈。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>Decode 每 token 时间近似：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7651em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">t</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">token</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.0463em;vertical-align:-0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord text"><span class="mord">HBM </span><span class="mord cjk_fallback">带宽</span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">M</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">weights</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">M</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">KV</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></div>
+<p><strong>手算例子</strong>：7B INT8 权重 7GB，KV 1GB，带宽 2TB/s。</p>
+<ul>
+<li>每 token 至少读 8GB，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">8/2000</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">4</span></span></span></span>ms。</li>
+<li>若权重 FP16（14GB），约 7.5ms。</li>
+<li>量化到 INT4（3.5GB），约 2.25ms。</li>
+<li>这就是为什么 decode 对权重位宽和 KV 大小敏感。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>TTFT 与 TPOT 分开</strong>：首 token 看 prefill，后续看 decode。</li>
+<li><strong>decode 访存受限</strong>：权重/KV 读取是瓶颈。</li>
+<li><strong>KV Cache 必开</strong>：否则每步重算历史，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0641em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">O</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">L</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span>。</li>
+<li><strong>量化降带宽</strong>：INT8/INT4 直接减少读取量。</li>
+<li><strong>GQA/MLA 降 KV</strong>：少头/压缩 latent。</li>
+<li><strong>批处理提吞吐</strong>：单请求延迟不一定降。</li>
+<li><strong>投机解码降串行步数</strong>：草稿+验证，适合可预测文本。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>加大 batch 一定降低单请求延迟</td>
+<td>可能增加排队/争用</td>
+<td>主要提吞吐</td>
+</tr>
+<tr>
+<td>KV Cache 只省显存不省时间</td>
+<td>避免重算，直接降 TPOT</td>
+<td>省时又省显存</td>
+</tr>
+<tr>
+<td>量化只省显存不加速</td>
+<td>减少带宽，decode 加速</td>
+<td>带宽受限时明显</td>
+</tr>
+<tr>
+<td>FlashAttention 降低 FLOPs</td>
+<td>它省 HBM 读写</td>
+<td>FLOPs 基本不变</td>
+</tr>
+<tr>
+<td>投机解码一定更快</td>
+<td>草稿接受率低时可能更慢</td>
+<td>取决于任务/草稿模型</td>
+</tr>
+<tr>
+<td>TTFT 和 TPOT 是一回事</td>
+<td>首 token vs 每 token</td>
+<td>分开优化</td>
+</tr>
+<tr>
+<td>加 GPU 一定降延迟</td>
+<td>带宽/通信瓶颈可能不变</td>
+<td>先定位瓶颈</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>手段判断</strong>：问哪些能降单 token 延迟（本卡考题）。</li>
+<li><strong>瓶颈归因</strong>：给 TTFT/TPOT 变化，判断 prefill/decode。</li>
+<li><strong>KV 计算</strong>：给层数/头数/长度，算 KV。</li>
+<li><strong>量化收益</strong>：问权重位宽对 decode 的影响。</li>
+<li><strong>批处理</strong>：问吞吐 vs 延迟。</li>
+<li><strong>投机解码</strong>：问原理/接受率。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>为什么 decode 是带宽受限？</strong>
+每生成一个 token 要读全部权重和 KV，但只做一次瘦矩阵乘，FLOPs/byte 很低；GPU 算力闲置，HBM 带宽成为上限。批处理能摊薄权重读取。</p>
+</li>
+<li>
+<p><strong>KV Cache 为什么能降延迟？</strong>
+没有缓存时，每步都要重算历史 token 的 K/V，计算量随长度增长；缓存后只算当前 token 的 K/V，历史直接读。代价是显存。</p>
+</li>
+<li>
+<p><strong>量化为什么对 decode 帮助大？</strong>
+decode 读权重/KV 是瓶颈，位宽减半直接让读取量减半，时间近似减半。INT4 更明显，但精度/硬件支持要权衡。</p>
+</li>
+<li>
+<p><strong>continuous batching 怎么影响延迟？</strong>
+它让 GPU 始终有请求可跑，吞吐大增；但排队/争用可能让单请求 TTFT/TPOT 变差。要按 SLO 调 batch/调度。</p>
+</li>
+<li>
+<p><strong>投机解码的原理？</strong>
+小模型快速生成 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span></span></span></span> 个草稿 token，大模型一次前向验证；接受的 token 跳过串行生成，拒绝的从第一个错处重来。草稿接受率高时显著降延迟。</p>
+</li>
+<li>
+<p><strong>长上下文延迟怎么降？</strong>
+KV 量化/GQA/MLA、PagedAttention、稀疏/滑动窗口、检索压缩、chunked prefill、prefix caching。核心都是减少 KV 读取或 prefill 计算。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>7B INT8 权重 7GB、KV 1GB、带宽 2TB/s，decode 每 token 至少多少 ms？</p>
+<details><summary>答案</summary><div class="details-body"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">8/2000</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">4</span></span></span></span>ms。</div></details>
+</li>
+<li>
+<p>为什么加大 batch 不一定降单请求延迟？</p>
+<details><summary>答案</summary><div class="details-body">吞吐提升靠并行，但排队/争用可能让单请求更慢。</div></details>
+</li>
+<li>
+<p>投机解码的核心思想？</p>
+<details><summary>答案</summary><div class="details-body">小模型草稿多个 token，大模型一次验证，减少串行步数。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">2 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">10 月 23 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">KV Cache、FlashAttention-2、INT8 Tensor Core 都能降单 token 延迟；加大 batch 主要提吞吐。</span></li><li class="qrow"><span class="qr-no">9 月 11 日 第 1 题</span><span class="qr-type">单选</span><span class="qr-text">memory-bound 卡在带宽，加算力/计算量换不来加速。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="checkpointing-offload.html"><small>大模型与工程 上一张</small>← 梯度检查点与 ZeRO-Offload</a>
+  <a class="next" href="pass-at-k.html"><small>大模型与工程 下一张</small>Pass@k：代码生成的无偏估计指标 →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+
+
+</body>
+</html>

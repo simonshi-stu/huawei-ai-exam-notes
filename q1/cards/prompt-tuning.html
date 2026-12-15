@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompt Tuning 与 Prefix Tuning · AI 学习站</title>
+<meta name="description" content="Prompt Tuning 在输入前拼接一段可学习的连续向量（soft prompt），冻结底座模型，只训练这段向量；Prefix Tuning 则在每层注意力的 Key/Va…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/llm-engineering.html">大模型与工程</a> <span>/</span> <b>Prompt Tuning 与 Prefix Tuning</b></nav>
+<h1 class="card-title">Prompt Tuning 与 Prefix Tuning</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
+  <a class="count" href="#exam-qs">考过 <b>1</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=Prompt%20Tuning">Prompt Tuning</a><a class="tag" href="../../search.html?q=Prefix%20Tuning">Prefix Tuning</a><a class="tag" href="../../search.html?q=PEFT">PEFT</a><a class="tag" href="../../search.html?q=%E8%BD%AF%E6%8F%90%E7%A4%BA">软提示</a><a class="tag" href="../../search.html?q=%E5%8F%82%E6%95%B0%E9%AB%98%E6%95%88%E5%BE%AE%E8%B0%83">参数高效微调</a><a class="tag" href="../../search.html?q=%E8%BF%9E%E7%BB%AD%E5%90%91%E9%87%8F">连续向量</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>Prompt Tuning 在输入前拼接一段可学习的连续向量（soft prompt），冻结底座模型，只训练这段向量；Prefix Tuning 则在每层注意力的 Key/Value 前加可学习前缀。两者都属于参数高效微调（PEFT）：新增参数极少、不动底座权重、便于多任务切换。区别于 linear probing（只换分类头）和 full fine-tuning（全量更新），也区别于蒸馏（教师-学生）。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<div class="mermaid-wrap"><pre class="mermaid">flowchart LR
+  X[输入 token 嵌入] --&gt; P[拼接 soft prompt]
+  P --&gt; T[冻结的 Transformer]
+  T --&gt; H[任务输出头]
+  H --&gt; L[损失只回传到 soft prompt]
+</pre></div>
+<p>读图要点：</p>
+<ul>
+<li>底座 Transformer 冻结，梯度不回传。</li>
+<li>soft prompt 是一组可训练向量，不是真实词。</li>
+<li>只有 prompt 参数和任务头被更新。</li>
+<li>Prefix Tuning 把可学习前缀加到每层 K/V，而不只是输入层。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>少样本适配</strong>：标注少、算力有限时快速适配下游任务。</li>
+<li><strong>多任务服务</strong>：一个底座 + 多个 prompt，切换成本低。</li>
+<li><strong>隐私/部署</strong>：底座权重不变，只存小参数。</li>
+<li><strong>不适用</strong>：需要深度领域适应、任务与预训练差异极大时，效果可能不如全量微调/LoRA。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方法</th>
+<th>更新参数</th>
+<th>底座</th>
+<th>显存</th>
+<th>多任务</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Full FT</td>
+<td>全部</td>
+<td>改</td>
+<td>高</td>
+<td>每任务一份模型</td>
+</tr>
+<tr>
+<td>LoRA</td>
+<td>低秩旁路</td>
+<td>冻结</td>
+<td>中</td>
+<td>可切换 adapter</td>
+</tr>
+<tr>
+<td>Prompt/Prefix</td>
+<td>soft prompt</td>
+<td>冻结</td>
+<td>低</td>
+<td>每任务一份 prompt</td>
+</tr>
+<tr>
+<td>Linear probing</td>
+<td>分类头</td>
+<td>冻结</td>
+<td>最低</td>
+<td>每任务一个头</td>
+</tr>
+<tr>
+<td>蒸馏</td>
+<td>学生全部</td>
+<td>教师冻结</td>
+<td>中</td>
+<td>学生独立</td>
+</tr>
+</tbody>
+</table></div>
+<p>Prompt tuning 的参数通常只有千到百万级，存储和切换成本极低；代价是表达能力受 prompt 长度限制，效果对初始化和底座规模敏感。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>soft prompt 拼接：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9202em;"></span><span class="mord katex-accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.9202em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.0785em;">X</span></span><span style="top:-3.6023em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1667em;"><span class="mord">~</span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="mpunct">;</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0785em;">X</span><span class="mclose">]</span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8991em;"></span><span class="mord"><span class="mord mathbb">R</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8991em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span><span class="mbin mtight">×</span><span class="mord mathnormal mtight">d</span></span></span></span></span></span></span></span></span></span></span></span></span></div>
+<p>训练目标：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:2.566em;vertical-align:-1.516em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6679em;"><span style="top:-2.3479em;margin-left:0em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.1389em;">P</span><span class="mpunct mtight">,</span><span class="mord mathnormal mtight">ϕ</span></span></span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span><span class="mop">min</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.8882em;"><span></span></span></span></span></span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.809em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">(</span><span class="mord mathnormal mtight">x</span><span class="mpunct mtight">,</span><span class="mord mathnormal mtight" style="margin-right:0.0359em;">y</span><span class="mclose mtight">)</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.516em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathcal">L</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1076em;">f</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.1076em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">θ</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">([</span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="mpunct">;</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0785em;">X</span><span class="mclose">]</span><span class="mpunct">;</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">ϕ</span><span class="mclose">)</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="mclose">)</span></span></span></span></span></div>
+<p>其中 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span></span></span></span> 冻结，只更新 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span></span></span></span> 和任务头 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">ϕ</span></span></span></span>。</p>
+<p><strong>手算例子</strong>：底座 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">4096</span></span></span></span>，prompt 长度 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0197em;">l</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">20</span></span></span></span>。</p>
+<ul>
+<li>soft prompt 参数量 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.3669em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">20</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">4096</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">81920</span></span></span></span>。</li>
+<li>相比 7B 模型，只有约 0.001% 量级。</li>
+<li>100 个任务各存一份 prompt，也只增加约 8M 参数。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>底座冻结</strong>：不改变原模型权重。</li>
+<li><strong>参数极少</strong>：只训练 prompt/前缀与任务头。</li>
+<li><strong>可多任务切换</strong>：每任务一份 prompt。</li>
+<li><strong>连续向量</strong>：不是离散词，不可直接阅读。</li>
+<li><strong>Prompt vs Prefix</strong>：前者在输入层，后者在每层 K/V。</li>
+<li><strong>初始化敏感</strong>：随机初始化可能不稳定，常用任务相关词初始化。</li>
+<li><strong>规模效应</strong>：底座越大，prompt tuning 越接近全量微调。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Prompt tuning 会更新全部权重</td>
+<td>底座冻结</td>
+<td>只训 prompt</td>
+</tr>
+<tr>
+<td>它只替换分类头</td>
+<td>那是 linear probing</td>
+<td>soft prompt 在输入前</td>
+</tr>
+<tr>
+<td>soft prompt 是真实单词</td>
+<td>它是连续向量</td>
+<td>不可直接阅读</td>
+</tr>
+<tr>
+<td>Prefix tuning 只加在输入层</td>
+<td>它加在每层 K/V</td>
+<td>层级不同</td>
+</tr>
+<tr>
+<td>Prompt tuning 一定优于全量微调</td>
+<td>大分布差异时未必</td>
+<td>按任务选择</td>
+</tr>
+<tr>
+<td>它和蒸馏是一回事</td>
+<td>蒸馏是教师-学生</td>
+<td>目标不同</td>
+</tr>
+<tr>
+<td>prompt 越长一定越好</td>
+<td>过长会占上下文/难优化</td>
+<td>需调长度</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>方法识别</strong>：哪种做法只训连续向量（本卡考题）。</li>
+<li><strong>Prompt vs Prefix</strong>：加在哪一层。</li>
+<li><strong>与 LoRA/linear probing/蒸馏对比</strong>。</li>
+<li><strong>参数量计算</strong>：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7778em;vertical-align:-0.0833em;"></span><span class="mord mathnormal" style="margin-right:0.0197em;">l</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span>。</li>
+<li><strong>多任务部署</strong>：一份底座 + 多 prompt。</li>
+<li><strong>初始化/长度</strong>：影响效果。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>soft prompt 为什么能起作用？</strong>
+它把任务条件编码进激活空间，相当于给冻结模型一个可学习的「上下文」，引导注意力/表示走向任务相关区域；底座越大，这种引导越有效。</p>
+</li>
+<li>
+<p><strong>Prompt Tuning 和 Prefix Tuning 的区别？</strong>
+Prompt tuning 只在输入嵌入前加一段软提示；Prefix tuning 在每层注意力的 K/V 前加可学习前缀，干预更深、参数更多，通常低资源下更强。</p>
+</li>
+<li>
+<p><strong>它和 LoRA 怎么选？</strong>
+追求极致参数少、多任务切换 → prompt/prefix；追求更强适配、训练稳定 → LoRA/QLoRA。两者也可叠加。</p>
+</li>
+<li>
+<p><strong>为什么初始化很重要？</strong>
+随机 soft prompt 可能落在无意义区域，导致训练慢/不穩；用任务相关词向量初始化（如类别名）能显著提升少样本效果。</p>
+</li>
+<li>
+<p><strong>prompt 长度怎么选？</strong>
+太短表达力不足，太长占上下文且难优化；常见 10~100 个 token，按任务/数据量调。长 prompt 不一定更好。</p>
+</li>
+<li>
+<p><strong>Prompt tuning 能用于生成任务吗？</strong>
+可以。soft prompt 作为条件前缀，配合生成式微调/指令数据；但复杂生成任务通常 LoRA/全量微调更稳。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>Prompt tuning 更新哪些参数？</p>
+<details><summary>答案</summary><div class="details-body">soft prompt 向量（和任务头），底座冻结。</div></details>
+</li>
+<li>
+<p>Prefix tuning 与 prompt tuning 的关键区别？</p>
+<details><summary>答案</summary><div class="details-body">前缀加在每层 K/V，prompt 加在输入层。</div></details>
+</li>
+<li>
+<p><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1024</span></span></span></span>、<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0197em;">l</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">16</span></span></span></span> 的 soft prompt 参数量？</p>
+<details><summary>答案</summary><div class="details-body"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">16</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1024</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">16384</span></span></span></span>。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">1 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">9 月 8 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">Prompt/Prefix Tuning 只训练输入前的连续向量。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="continuous-batching.html"><small>大模型与工程 上一张</small>← Continuous Batching（连续批处理）</a>
+  <span></span>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/mermaid.min.js"></script>
+<script src="../../assets/mermaid-init.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>算子融合（Kernel Fusion） · AI 学习站</title>
+<meta name="description" content="算子融合把多个小算子（如 Q/K/V 三个投影、Mul+Add+SiLU）合并成一个 GPU kernel，一次启动完成多步计算。收益有两块：减少 kernel 启动/调度开销…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/llm-engineering.html">大模型与工程</a> <span>/</span> <b>算子融合（Kernel Fusion）</b></nav>
+<h1 class="card-title">算子融合（Kernel Fusion）</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
+  <a class="count" href="#exam-qs">考过 <b>10</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=%E7%AE%97%E5%AD%90%E8%9E%8D%E5%90%88">算子融合</a><a class="tag" href="../../search.html?q=kernel">kernel</a><a class="tag" href="../../search.html?q=%E5%90%AF%E5%8A%A8%E5%BC%80%E9%94%80">启动开销</a><a class="tag" href="../../search.html?q=%E8%AE%BF%E5%AD%98">访存</a><a class="tag" href="../../search.html?q=QKV">QKV</a><a class="tag" href="../../search.html?q=%E6%8E%A8%E7%90%86%E4%BC%98%E5%8C%96">推理优化</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>算子融合把多个小算子（如 Q/K/V 三个投影、Mul+Add+SiLU）合并成一个 GPU kernel，一次启动完成多步计算。收益有两块：减少 kernel 启动/调度开销，以及把中间结果留在寄存器/SRAM，减少 HBM 读写。局限是形状必须对齐/填充，动态形状（如变长请求）融合困难且可能浪费算力，寄存器压力也会上升。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<p><img src="assets/kernel-fusion/fig1-fusion.svg" alt="6 个逐元素算子融合前后的耗时" loading="lazy"></p>
+<p>读图要点：</p>
+<ul>
+<li>未融合：6 个算子，每个启动 8μs + 执行 2μs，总 60μs，其中 48μs 是启动开销。</li>
+<li>融合：一次启动 + 6 段执行，总 20μs，省掉 40μs。</li>
+<li>算子越小、越多，启动开销占比越高，融合收益越大。</li>
+<li>融合还减少中间张量写回 HBM，访存受限的逐元素链收益更明显。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>小算子链</strong>：LayerNorm + residual、Mul + Add + SiLU、QKV 投影。</li>
+<li><strong>注意力</strong>：FlashAttention 把 QK、softmax、PV 融合成分块 kernel。</li>
+<li><strong>推理服务</strong>：vLLM 把 batch 内多个请求的 matmul 拼成 batched matmul。</li>
+<li><strong>不适用</strong>：形状动态/差异大、寄存器压力已经很高、融合后 occupancy 下降的 kernel。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方式</th>
+<th>启动次数</th>
+<th>中间访存</th>
+<th>灵活性</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>逐算子</td>
+<td>多</td>
+<td>每步写回 HBM</td>
+<td>高</td>
+</tr>
+<tr>
+<td>纵向融合</td>
+<td>1</td>
+<td>中间留在片上</td>
+<td>中</td>
+</tr>
+<tr>
+<td>横向融合（batched）</td>
+<td>1</td>
+<td>批量访存</td>
+<td>低（要形状对齐）</td>
+</tr>
+<tr>
+<td>编译器融合</td>
+<td>自动</td>
+<td>取决于调度</td>
+<td>中</td>
+</tr>
+</tbody>
+</table></div>
+<p>融合是「用一点灵活性换启动/带宽」，在 decode/小算子里收益最大。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>未融合耗时：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">unfused</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">n</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">t</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">launch</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal">t</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">exec</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span></span></div>
+<p>融合后：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">fused</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7651em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">t</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">launch</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7651em;vertical-align:-0.15em;"></span><span class="mord mathnormal">n</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">t</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">exec</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></span></div>
+<p><strong>手算例子</strong>：6 个算子，启动 8μs，执行 2μs。</p>
+<ul>
+<li>未融合 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.3669em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">6</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">8</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">2</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">60</span></span></span></span>μs。</li>
+<li>融合 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.3669em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">8</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">6</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">20</span></span></span></span>μs。</li>
+<li>节省 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">40</span></span></span></span>μs，约 67%。</li>
+<li>若算子执行时间更大（如 20μs），启动占比下降，融合收益变小。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>减少启动次数</strong>：小算子越多，收益越大。</li>
+<li><strong>减少 HBM 往返</strong>：中间结果留在片上，访存受限 kernel 受益。</li>
+<li><strong>形状要对齐</strong>：batched matmul 需要统一形状，变长请求要 padding。</li>
+<li><strong>寄存器压力</strong>：融合太多逻辑会增加寄存器用量，可能降低 occupancy。</li>
+<li><strong>编译器可自动融合</strong>：TorchInductor/TVM/TensorRT 会做算子融合。</li>
+<li><strong>不是所有算子都能融合</strong>：有依赖/归约/动态控制流的算子受限。</li>
+<li><strong>融合后难调试</strong>：一个 kernel 内部多步，出错定位更难。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>融合能减少参数量</td>
+<td>参数不变，只是计算组织变了</td>
+<td>融合不改变参数量</td>
+</tr>
+<tr>
+<td>融合能减少 FLOPs</td>
+<td>计算量基本不变</td>
+<td>省的是启动/访存</td>
+</tr>
+<tr>
+<td>融合一定更快</td>
+<td>形状/寄存器/occupancy 可能变差</td>
+<td>要 benchmark</td>
+</tr>
+<tr>
+<td>动态形状融合没有代价</td>
+<td>padding 会浪费算力</td>
+<td>变长请求融合困难</td>
+</tr>
+<tr>
+<td>所有算子都能自动融合</td>
+<td>依赖/归约/控制流有限制</td>
+<td>编译器按规则融合</td>
+</tr>
+<tr>
+<td>融合会降低数值精度</td>
+<td>通常不变，除非改变累加顺序</td>
+<td>精度一般不变</td>
+</tr>
+<tr>
+<td>QKV 融合会增加显存</td>
+<td>权重拼在一起，总量不变</td>
+<td>参数量不变</td>
+</tr>
+<tr>
+<td>融合 n 个小算子能省下全部 n 次启动开销</td>
+<td>融合后的 kernel 仍要启动一次</td>
+<td>省下 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">n</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span> 次：分开 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">n</span><span class="mopen">(</span><span class="mord mathnormal">c</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">s</span><span class="mclose">)</span></span></span></span>，融合 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">n</span><span class="mord mathnormal">c</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">s</span></span></span></span></td>
+</tr>
+<tr>
+<td>算子融合会把权重悄悄提升到更高位宽</td>
+<td>融合只改变调度，不改权重格式</td>
+<td>精度略好是因为中间值少舍入几次</td>
+</tr>
+<tr>
+<td>融合时编译器会顺带修正有偏差的权重</td>
+<td>编译器不改模型参数</td>
+<td>融合前后的数学计算相同</td>
+</tr>
+<tr>
+<td>融合提高了 GPU 的峰值算力</td>
+<td>峰值算力由硬件决定</td>
+<td>融合提高的是实际利用率</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>收益判断</strong>：问融合最主要收益（启动/访存）。</li>
+<li><strong>QKV 融合</strong>：问为什么把三个投影合并。</li>
+<li><strong>batched matmul 局限</strong>：问动态形状/padding。</li>
+<li><strong>FlashAttention</strong>：问它融合了哪些步骤。</li>
+<li><strong>编译器</strong>：问 TorchInductor/TensorRT 的融合。</li>
+<li><strong>代价</strong>：问寄存器压力/occupancy/调试。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>为什么小算子融合收益大？</strong>
+GPU kernel 启动有固定开销（几微秒），小算子执行时间可能只有一两微秒，启动占比过半。融合把多次启动变成一次，直接省掉大部分开销。</p>
+</li>
+<li>
+<p><strong>纵向融合和横向融合的区别？</strong>
+纵向融合把有依赖的连续算子（如 Conv→BN→ReLU）合成一个 kernel；横向融合把多个独立同形状的算子（如 batch 内多个请求的 matmul）拼成一个大 kernel。前者省启动/访存，后者提高并行度/Tensor Core 利用率。</p>
+</li>
+<li>
+<p><strong>为什么 batched matmul 对变长请求不友好？</strong>
+不同请求的序列长度不同，拼成一个矩阵乘需要 padding 到最大长度，短请求浪费大量算力；动态形状还会导致 kernel 重新编译/调度。continuous batching 和分块策略缓解这个问题。</p>
+</li>
+<li>
+<p><strong>融合会不会影响数值精度？</strong>
+通常不会，除非改变了累加顺序（如把多个小矩阵乘合并成大矩阵乘，浮点累加顺序变化）。大多数融合只是把相同运算放进一个 kernel，结果在浮点误差内一致。</p>
+</li>
+<li>
+<p><strong>FlashAttention 融合了什么？</strong>
+把 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0435em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">Q</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0715em;">K</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">⊤</span></span></span></span></span></span></span></span></span></span></span></span>、缩放、mask、softmax、<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="mord mathnormal" style="margin-right:0.2222em;">V</span></span></span></span> 融合成分块 kernel，中间不写回 HBM；用在线 softmax 保证精确。它不是把多个独立算子横向拼，而是纵向融合整个注意力计算。</p>
+</li>
+<li>
+<p><strong>什么时候不该融合？</strong>
+寄存器压力已经很高、融合后 occupancy 明显下降、形状动态且 padding 浪费大、调试/可维护性优先时。融合要用 profiler 验证，不是越多越好。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>10 个算子，启动 5μs、执行 1μs，融合后总时间多少？</p>
+<details><summary>答案</summary><div class="details-body">未融合 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">10</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">6</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">60</span></span></span></span>μs；融合 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">5</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">10</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">15</span></span></span></span>μs。</div></details>
+</li>
+<li>
+<p>为什么 QKV 融合不减少参数量？</p>
+<details><summary>答案</summary><div class="details-body">只是把三个权重矩阵拼成一个大矩阵，参数总数不变。</div></details>
+</li>
+<li>
+<p>batched matmul 对变长请求的代价是什么？</p>
+<details><summary>答案</summary><div class="details-body">要 padding 到最大长度，短请求浪费算力；动态形状增加调度/编译开销。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">10 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">12 月 9 日 第 8 题</span><span class="qr-type">单选</span><span class="qr-text">小算子耗时被启动开销主导：分开执行为 n(c+s)，融合后为 nc+s，代入算出节省比例。</span></li><li class="qrow"><span class="qr-no">12 月 9 日 第 15 题</span><span class="qr-type">单选</span><span class="qr-text">低精度部署时，算子融合让中间值在寄存器里以较高精度连续计算，少了几次写回显存时的舍入。</span></li><li class="qrow"><span class="qr-no">11 月 6 日 第 2 题</span><span class="qr-type">单选</span><span class="qr-text">Q/K/V 三个投影合并成一次大矩阵乘，减少 kernel 启动并提高带宽/算力利用率。</span></li><li class="qrow"><span class="qr-no">11 月 6 日 第 15 题</span><span class="qr-type">单选</span><span class="qr-text">batched matmul 要求形状对齐，动态请求长度需要大量 padding，融合困难且浪费算力。</span></li><li class="qrow"><span class="qr-no">10 月 21 日 第 4 题</span><span class="qr-type">单选</span><span class="qr-text"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">6</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">8</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">2</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">60</span></span></span></span>，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">8</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">6</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">20</span></span></span></span>，比值 3。</span></li><li class="qrow"><span class="qr-no">10 月 21 日 第 13 题</span><span class="qr-type">单选</span><span class="qr-text">融合 Conv/BN/ReLU 的核心是减少中间结果往返 HBM。</span></li><li class="qrow"><span class="qr-no">9 月 18 日 第 10 题</span><span class="qr-type">单选</span><span class="qr-text">未融合 24MB，融合 16MB，省 8MB。</span></li><li class="qrow"><span class="qr-no">9 月 11 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">融合减少 Kernel 启动次数与中间读写。</span></li><li class="qrow"><span class="qr-no">9 月 2 日 第 4 题</span><span class="qr-type">单选</span><span class="qr-text">融合避免残差写回 HBM，在片上直接归一化。</span></li><li class="qrow"><span class="qr-no">9 月 2 日 第 17 题</span><span class="qr-type">多选</span><span class="qr-text">布局错位与寄存器生命周期是难点；减少碎片是收益，同步不能全省。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="quantization.html"><small>大模型与工程 上一张</small>← 模型量化：INT8、INT4 与 PTQ/QAT</a>
+  <a class="next" href="tensor-parallel.html"><small>大模型与工程 下一张</small>张量并行（Tensor Parallel） →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+
+
+</body>
+</html>

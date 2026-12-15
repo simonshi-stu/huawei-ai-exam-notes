@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多任务学习与共享编码器 · AI 学习站</title>
+<meta name="description" content="多任务学习让一个模型同时学多个任务，常见结构是「共享编码器 + 每个任务一个输出头」：底层特征复用，减少参数和重复计算，并借任务间的归纳迁移提升泛化。但任务目标可能冲突（梯度方…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/dl-basics.html">深度学习基础</a> <span>/</span> <b>多任务学习与共享编码器</b></nav>
+<h1 class="card-title">多任务学习与共享编码器</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#f43f5e" href="../category/dl-basics.html">🧠 深度学习基础</a>
+  <a class="count" href="#exam-qs">考过 <b>1</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=%E5%A4%9A%E4%BB%BB%E5%8A%A1%E5%AD%A6%E4%B9%A0">多任务学习</a><a class="tag" href="../../search.html?q=%E5%85%B1%E4%BA%AB%E7%BC%96%E7%A0%81%E5%99%A8">共享编码器</a><a class="tag" href="../../search.html?q=%E4%BB%BB%E5%8A%A1%E5%A4%B4">任务头</a><a class="tag" href="../../search.html?q=%E6%A2%AF%E5%BA%A6%E5%86%B2%E7%AA%81">梯度冲突</a><a class="tag" href="../../search.html?q=%E8%BE%85%E5%8A%A9%E4%BB%BB%E5%8A%A1">辅助任务</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>多任务学习让一个模型同时学多个任务，常见结构是「共享编码器 + 每个任务一个输出头」：底层特征复用，减少参数和重复计算，并借任务间的归纳迁移提升泛化。但任务目标可能冲突（梯度方向不一致），需要加权、梯度裁剪/PCGrad、任务采样等技巧；不保证所有任务都变好。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<div class="mermaid-wrap"><pre class="mermaid">flowchart LR
+  X[输入] --&gt; E[共享编码器]
+  E --&gt; H1[任务头 1]
+  E --&gt; H2[任务头 2]
+  E --&gt; H3[任务头 3]
+  H1 --&gt; L1[Loss 1]
+  H2 --&gt; L2[Loss 2]
+  H3 --&gt; L3[Loss 3]
+</pre></div>
+<p>读图要点：</p>
+<ul>
+<li>底层编码器共享，任务头各自独立。</li>
+<li>共享部分学习通用表示，任务头学任务特定输出。</li>
+<li>总损失是各任务损失的加权和。</li>
+<li>任务间可能互相帮助（迁移），也可能冲突。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>多任务场景</strong>：推荐系统同时预测点击/转化/时长。</li>
+<li><strong>辅助任务</strong>：主任务数据少，用辅助任务提供信号。</li>
+<li><strong>共享表示</strong>：减少参数/计算，部署一个模型。</li>
+<li><strong>不适用</strong>：任务差异极大、目标冲突严重、数据分布不一致。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方案</th>
+<th>参数</th>
+<th>数据利用</th>
+<th>冲突</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>单任务多模型</td>
+<td>多份</td>
+<td>各用各的</td>
+<td>无</td>
+</tr>
+<tr>
+<td>共享编码器</td>
+<td>一份底层</td>
+<td>共享/迁移</td>
+<td>可能有</td>
+</tr>
+<tr>
+<td>硬共享</td>
+<td>完全共享底层</td>
+<td>强迁移</td>
+<td>冲突明显</td>
+</tr>
+<tr>
+<td>软共享</td>
+<td>部分共享/注意力</td>
+<td>灵活</td>
+<td>复杂</td>
+</tr>
+</tbody>
+</table></div>
+<p>共享编码器省参数/算力，还能借辅助任务正则化；但任务冲突需要处理。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>总损失：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal">L</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:3.0954em;vertical-align:-1.2671em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.8283em;"><span style="top:-1.8829em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span><span style="top:-4.3em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.1389em;">T</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.2671em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">λ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></span></div>
+<p>梯度冲突：若任务 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.854em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">i</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0572em;">j</span></span></span></span> 的梯度 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.1352em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">g</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-2.4413em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">⊤</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2587em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">g</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">&lt;</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0</span></span></span></span>，方向冲突。</p>
+<p><strong>手算例子</strong>：两个任务损失 1.0 和 2.0，权重 0.5/0.5。</p>
+<ul>
+<li>总损失 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.3669em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">0.5</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">0.5</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1.5</span></span></span></span>。</li>
+<li>若任务 2 更重要，权重 0.3/0.7：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">0.3</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1.4</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1.7</span></span></span></span>。</li>
+<li>权重决定优化偏向；需要调/自适应。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>共享表示</strong>：底层特征复用。</li>
+<li><strong>参数/计算节省</strong>：一个编码器服务多任务。</li>
+<li><strong>归纳迁移</strong>：辅助任务提供额外信号。</li>
+<li><strong>梯度冲突</strong>：任务目标可能相反。</li>
+<li><strong>任务加权</strong>：权重影响结果，需调。</li>
+<li><strong>不保证全赢</strong>：可能某些任务变差。</li>
+<li><strong>数据平衡</strong>：任务样本量差异大时需采样策略。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>多任务一定提升所有指标</td>
+<td>任务目标可能冲突，共享编码器也会被某个任务主导</td>
+<td>多任务不保证每个任务都变好，冲突时某些指标会下降</td>
+</tr>
+<tr>
+<td>共享编码器会隔离特征</td>
+<td>共享编码器的目的就是让任务共用底层表示</td>
+<td>共享编码器让特征复用，而不是把各任务特征隔离开</td>
+</tr>
+<tr>
+<td>梯度冲突可以彻底消除</td>
+<td>不同任务的梯度方向可能天然相反，只能缓解</td>
+<td>梯度冲突无法彻底消除，只能用加权、PCGrad 等方法缓解</td>
+</tr>
+<tr>
+<td>多任务一定减少参数量</td>
+<td>参数量取决于共享方式与任务头设计</td>
+<td>只有共享部分能省参数，任务头仍要各自保留</td>
+</tr>
+<tr>
+<td>任务权重无所谓</td>
+<td>权重决定各任务对共享参数的拉扯强度</td>
+<td>任务权重会显著影响优化结果，需要按任务重要性调节</td>
+</tr>
+<tr>
+<td>多任务不需要任务头</td>
+<td>不同任务的输出空间和损失通常不同</td>
+<td>每个任务仍需要独立的输出头</td>
+</tr>
+<tr>
+<td>辅助任务一定有用</td>
+<td>不相关的辅助任务会引入噪声</td>
+<td>辅助任务要与主任务相关，是否有效需用验证集确认</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>结构收益</strong>：共享编码器复用底层特征，减少参数与重复计算，这是最常见的工程收益。</li>
+<li><strong>梯度冲突</strong>：两个任务梯度内积为负时方向相反，可用任务加权、PCGrad、GradNorm 缓解。</li>
+<li><strong>硬共享与软共享</strong>：硬共享完全共用底层、参数少但冲突明显；软共享用独立分支/注意力，更灵活但参数多。</li>
+<li><strong>任务加权</strong>：权重影响共享编码器被谁主导，可按损失尺度、不确定性或验证集表现调。</li>
+<li><strong>辅助任务</strong>：与主任务相关、标签易得的辅助任务能提供额外监督；不相关任务可能拖累主任务。</li>
+<li><strong>多任务与迁移</strong>：迁移是先源任务预训练再目标任务微调，多任务是同时学多个任务，前者串行、后者联合。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>多任务为什么能提升泛化？</strong>
+共享表示让任务互相正则化，辅助任务提供额外监督信号，减少对单任务噪声的过拟合；相当于数据/归纳偏置的扩展。但任务不相关时会引入噪声。</p>
+</li>
+<li>
+<p><strong>梯度冲突怎么缓解？</strong>
+任务加权、梯度归一化、PCGrad（投影冲突梯度）、GradNorm、不确定性加权（Kendall）、动态任务采样。没有万能方案，要看任务关系。</p>
+</li>
+<li>
+<p><strong>硬共享和软共享的区别？</strong>
+硬共享完全共用底层，参数少、冲突明显；软共享每个任务有自己的部分/注意力，灵活但参数多。MoE 是多任务/多专家的一种软共享。</p>
+</li>
+<li>
+<p><strong>辅助任务怎么选？</strong>
+与主任务相关、能提供额外监督、标签易得；如检测中加分割、推荐中加点击/时长。不相关任务可能拖累主任务。</p>
+</li>
+<li>
+<p><strong>多任务和迁移学习的关系？</strong>
+迁移是「先源任务预训练，再目标任务微调」；多任务是「同时学多个任务」。多任务可看作联合训练+共享表示，迁移是串行。</p>
+</li>
+<li>
+<p><strong>任务样本量差异大怎么办？</strong>
+按任务采样/温度采样、损失加权、梯度归一化；否则大任务主导共享编码器，小任务学不到。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>共享编码器的主要收益？</p>
+<details><summary>答案</summary><div class="details-body">特征复用、减少参数/计算，可能带来迁移。</div></details>
+</li>
+<li>
+<p>什么是梯度冲突？</p>
+<details><summary>答案</summary><div class="details-body">两个任务梯度内积为负，更新方向相反。</div></details>
+</li>
+<li>
+<p>多任务一定让每个任务都变好吗？</p>
+<details><summary>答案</summary><div class="details-body">不一定，任务冲突/不相关时会拖累。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">1 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">9 月 4 日 第 4 题</span><span class="qr-type">单选</span><span class="qr-text">共享编码器复用特征，减少参数与重复计算。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="adversarial-examples.html"><small>深度学习基础 上一张</small>← 对抗样本与对抗攻击</a>
+  <a class="next" href="backdoor-attack.html"><small>深度学习基础 下一张</small>后门攻击与触发器 →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/mermaid.min.js"></script>
+<script src="../../assets/mermaid-init.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPU 存储层次与访存 · AI 学习站</title>
+<meta name="description" content="GPU 的存储是金字塔：寄存器最快但每线程很少，共享内存/SRAM 可编程且低延迟，L1/L2 缓存居中，HBM 显存容量大但延迟高、带宽有限。性能优化的核心是「让数据尽量留在…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/llm-engineering.html">大模型与工程</a> <span>/</span> <b>GPU 存储层次与访存</b></nav>
+<h1 class="card-title">GPU 存储层次与访存</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
+  <a class="count" href="#exam-qs">考过 <b>8</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=GPU">GPU</a><a class="tag" href="../../search.html?q=%E5%AF%84%E5%AD%98%E5%99%A8">寄存器</a><a class="tag" href="../../search.html?q=%E5%85%B1%E4%BA%AB%E5%86%85%E5%AD%98">共享内存</a><a class="tag" href="../../search.html?q=HBM">HBM</a><a class="tag" href="../../search.html?q=%E8%AE%BF%E5%AD%98">访存</a><a class="tag" href="../../search.html?q=%E5%8D%A0%E7%94%A8%E7%8E%87">占用率</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>GPU 的存储是金字塔：寄存器最快但每线程很少，共享内存/SRAM 可编程且低延迟，L1/L2 缓存居中，HBM 显存容量大但延迟高、带宽有限。性能优化的核心是「让数据尽量留在片上、减少 HBM 往返」，以及「合并访存、避免 bank conflict、控制寄存器压力」。寄存器溢出（spill）会把变量放到 local memory，物理上由 HBM 承载，性能骤降。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<p><img src="assets/gpu-memory/fig1-hierarchy.svg" alt="GPU 存储层次的延迟量级" loading="lazy"></p>
+<p>读图要点：</p>
+<ul>
+<li>寄存器延迟约 1 cycle，共享内存约 20~30 cycle，L2 约 200 cycle，HBM 约 500 cycle；越往下越慢。</li>
+<li>容量相反：寄存器每线程几十~几百个，共享内存每 SM 几十~两百 KB，HBM 每卡几十 GB。</li>
+<li>一个 kernel 的寄存器用量决定 occupancy：寄存器太多，能同时驻留的线程块就少。</li>
+<li>寄存器不够时编译器把变量 spill 到 local memory，每次访问都走 HBM，延迟高两个数量级。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>Kernel 优化</strong>：FlashAttention 用 SRAM 分块、PagedAttention 用块表，都是减少 HBM 往返。</li>
+<li><strong>Occupancy 调优</strong>：寄存器/共享内存用量决定并发线程数。</li>
+<li><strong>访存合并</strong>：连续线程访问连续地址，才能用满带宽。</li>
+<li><strong>不适用</strong>：计算密集且数据已在片上的 kernel，访存优化收益有限；要看 roofline。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>层次</th>
+<th>延迟（cycle）</th>
+<th>容量</th>
+<th>谁管理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>寄存器</td>
+<td>~1</td>
+<td>每线程几十~几百</td>
+<td>编译器</td>
+</tr>
+<tr>
+<td>共享内存/SRAM</td>
+<td>~20-30</td>
+<td>每 SM 几十~228KB</td>
+<td>程序员</td>
+</tr>
+<tr>
+<td>L1</td>
+<td>~30</td>
+<td>与共享内存共享</td>
+<td>硬件</td>
+</tr>
+<tr>
+<td>L2</td>
+<td>~200</td>
+<td>每 GPU 几十 MB</td>
+<td>硬件</td>
+</tr>
+<tr>
+<td>HBM</td>
+<td>~500</td>
+<td>每卡 16~80GB</td>
+<td>硬件</td>
+</tr>
+</tbody>
+</table></div>
+<p>很多 kernel 不是算不动，而是「等数据」：HBM 带宽只有几 TB/s，而片上带宽高一个数量级。算术强度低的操作（逐元素、decode）几乎一定访存受限。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>Roofline 模型：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord text"><span class="mord cjk_fallback">可达性能</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop">min</span><span class="mopen">(</span><span class="mord text"><span class="mord cjk_fallback">峰值算力</span></span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord text"><span class="mord cjk_fallback">带宽</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord text"><span class="mord cjk_fallback">算术强度</span></span><span class="mclose">)</span></span></span></span></span></div>
+<p>算术强度：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0785em;">I</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.2408em;vertical-align:-0.8804em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord text"><span class="mord">Bytes</span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord text"><span class="mord">FLOPs</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.8804em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></div>
+<p><strong>手算例子</strong>：GPU 峰值 30 TFLOP/s、带宽 600 GB/s。</p>
+<ul>
+<li>拐点算术强度 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6887em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0785em;">I</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6887em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mbin mtight">∗</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">30</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0641em;vertical-align:-0.25em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">12</span></span></span></span></span></span></span></span></span><span class="mord">/600</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">9</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">50</span></span></span></span> FLOP/byte。</li>
+<li>某 kernel <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0785em;">I</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span></span></span></span>：可达性能 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.3669em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">600</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8974em;vertical-align:-0.0833em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">9</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1.2</span></span></span></span> TFLOP/s，只有峰值的 4%，是访存受限。</li>
+<li>若 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0785em;">I</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">100</span></span></span></span>：可达 30 TFLOP/s，算力受限。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>寄存器最快但稀缺</strong>：寄存器压力大 → occupancy 低 → 延迟隐藏不足。</li>
+<li><strong>Spill 走 local memory</strong>：物理在 HBM，性能大幅下降；要用 <code>-maxrregcount</code> 或重构降低压力。</li>
+<li><strong>共享内存可编程</strong>：适合块内复用/规约，但要注意 bank conflict。</li>
+<li><strong>合并访存</strong>：warp 内连续地址访问才能合并成少量事务。</li>
+<li><strong>L2 是最后一道缓存</strong>：跨 SM 复用靠 L2，容量几十 MB。</li>
+<li><strong>HBM 带宽是 decode 的瓶颈</strong>：权重/KV 每步都要读，位宽和带宽直接决定速度。</li>
+<li><strong>占用率不是越高越好</strong>：有些 kernel 需要更多寄存器/共享内存来减少访存，低 occupancy 反而快。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>寄存器溢出会放到共享内存</td>
+<td>spill 的目标是 local memory</td>
+<td>寄存器溢出→local memory（物理 HBM）</td>
+</tr>
+<tr>
+<td>共享内存和 HBM 延迟差不多</td>
+<td>共享内存低一个数量级</td>
+<td>共享内存约几十 cycle，HBM 约几百</td>
+</tr>
+<tr>
+<td>占用率越高性能一定越好</td>
+<td>有些 kernel 需要更多寄存器减少访存</td>
+<td>occupancy 要与访存/计算权衡</td>
+</tr>
+<tr>
+<td>显存带宽只影响大模型训练</td>
+<td>推理 decode 也强烈受带宽限制</td>
+<td>访存受限是 decode 的常态</td>
+</tr>
+<tr>
+<td>所有访存都能自动合并</td>
+<td>只有连续、对齐的访问能合并</td>
+<td>要按 warp 连续访问设计</td>
+</tr>
+<tr>
+<td>寄存器越多越好</td>
+<td>寄存器多会降低 occupancy</td>
+<td>要在占用率与复用间平衡</td>
+</tr>
+<tr>
+<td>L1 和共享内存是同一块物理资源但可随意用</td>
+<td>它们共享容量，需要配置划分</td>
+<td>共享内存/L1 共享片上存储，按需分配</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>spill 去向</strong>：问寄存器溢出存哪里（local/HBM）。</li>
+<li><strong>层次比较</strong>：问寄存器/共享/L2/HBM 的延迟/容量排序。</li>
+<li><strong>Roofline</strong>：给算力、带宽、算术强度，判断瓶颈。</li>
+<li><strong>占用率</strong>：问寄存器/共享内存对 occupancy 的影响。</li>
+<li><strong>访存合并</strong>：问为什么连续访问更快。</li>
+<li><strong>FlashAttention</strong>：问它利用了哪一级存储（SRAM）。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>为什么寄存器溢出性能会暴跌？</strong>
+Spill 的变量放在 local memory，逻辑上线程私有但物理在 HBM；每次读写都要走显存，延迟高、带宽占用大，还可能破坏合并访存。编译器会尽量少 spill，但寄存器压力过大时不可避免。</p>
+</li>
+<li>
+<p><strong>什么是 bank conflict？</strong>
+共享内存被分成多个 bank，同一 warp 的线程如果访问同一个 bank 的不同地址，就会串行化。常用 padding、改变访问模式、让线程访问连续 bank 来避免。</p>
+</li>
+<li>
+<p><strong>Occupancy 和性能是什么关系？</strong>
+Occupancy 是驻留 warp 数占最大值的比例，用来隐藏延迟。访存延迟高时需要更多 warp 来切换；但如果 kernel 已经通过寄存器复用减少了访存，低 occupancy 也可能很快。不要盲目追求 100%。</p>
+</li>
+<li>
+<p><strong>Roofline 怎么指导优化？</strong>
+先算算术强度，判断在斜线（带宽受限）还是平台（算力受限）。带宽受限就减少数据搬运（融合、量化、缓存）；算力受限就优化指令/使用 Tensor Core。</p>
+</li>
+<li>
+<p><strong>为什么 decode 是带宽受限？</strong>
+每生成一个 token 要读全部权重和 KV，但只做一次瘦矩阵乘，FLOPs/byte 很低；GPU 算力大量闲置，HBM 带宽成为上限。增大 batch 能摊薄权重读取。</p>
+</li>
+<li>
+<p><strong>PagedAttention 和存储层次有什么关系？</strong>
+KV Cache 在 HBM，分页管理减少碎片、提高有效容量；attention kernel 按块读取，尽量让块内数据连续，减少随机访存。它不改变层次，但改善了 HBM 利用。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>寄存器、共享内存、HBM 的延迟大致排序？</p>
+<details><summary>答案</summary><div class="details-body">寄存器 &lt; 共享内存 &lt; L2 &lt; HBM，约 1、20-30、200、500 cycle。</div></details>
+</li>
+<li>
+<p>算术强度 10，带宽 1TB/s，峰值算力 20TFLOP/s，瓶颈是什么？</p>
+<details><summary>答案</summary><div class="details-body">拐点 20 FLOP/byte，10&lt;20，带宽受限，可达 10TFLOP/s。</div></details>
+</li>
+<li>
+<p>为什么 spill 会破坏性能？</p>
+<details><summary>答案</summary><div class="details-body">变量落到 HBM 的 local memory，每次访问延迟高、占带宽，还可能有额外地址计算。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">8 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 19 日 第 7 题</span><span class="qr-type">单选</span><span class="qr-text">寄存器溢出（spill）的变量落到局部内存，物理上由全局显存承载。</span></li><li class="qrow"><span class="qr-no">11 月 6 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">算术强度 2 &lt; 拐点 50，带宽受限，吞吐 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">600</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1.2</span></span></span></span> TFLOP/s。</span></li><li class="qrow"><span class="qr-no">11 月 6 日 第 20 题</span><span class="qr-type">多选</span><span class="qr-text">HBM 容量最大、延迟最高；L2 全 SM 共享；减少 HBM 访问是优化重点。共享内存是程序员管理的块内存储。</span></li><li class="qrow"><span class="qr-no">10 月 21 日 第 11 题</span><span class="qr-type">单选</span><span class="qr-text">SRAM 是片上存储，延迟远低于 HBM。</span></li><li class="qrow"><span class="qr-no">10 月 20 日 第 17 题</span><span class="qr-type">多选</span><span class="qr-text">占用率受每线程寄存器、每块共享内存、每块线程数约束；时钟频率不影响。</span></li><li class="qrow"><span class="qr-no">9 月 18 日 第 5 题</span><span class="qr-type">单选</span><span class="qr-text">共享内存是块内共享，不同 block 不能直接通信。</span></li><li class="qrow"><span class="qr-no">9 月 9 日 第 13 题</span><span class="qr-type">单选</span><span class="qr-text">地址不连续导致访存无法合并，浪费带宽。</span></li><li class="qrow"><span class="qr-no">9 月 8 日 第 9 题</span><span class="qr-type">单选</span><span class="qr-text">寄存器溢出写入局部内存（物理由全局内存支持）。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="prefill-decode.html"><small>大模型与工程 上一张</small>← Prefill 与 Decode：两阶段的性能瓶颈</a>
+  <a class="next" href="paged-attention.html"><small>大模型与工程 下一张</small>PagedAttention 与 KV Cache 分页管理 →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+
+
+</body>
+</html>

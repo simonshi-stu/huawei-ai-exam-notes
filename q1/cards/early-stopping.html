@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>早期停止（Early Stopping） · AI 学习站</title>
+<meta name="description" content="早停是在训练过程中持续监控验证集误差，当它连续若干轮（patience）不再下降时停止训练，并回滚到验证误差最低的那一轮权重。它是一种隐式正则化：限制模型在训练集上继续拟合噪声…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/dl-basics.html">深度学习基础</a> <span>/</span> <b>早期停止（Early Stopping）</b></nav>
+<h1 class="card-title">早期停止（Early Stopping）</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#f43f5e" href="../category/dl-basics.html">🧠 深度学习基础</a>
+  <a class="count" href="#exam-qs">考过 <b>2</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=%E6%97%A9%E5%81%9C">早停</a><a class="tag" href="../../search.html?q=%E6%AD%A3%E5%88%99%E5%8C%96">正则化</a><a class="tag" href="../../search.html?q=%E9%AA%8C%E8%AF%81%E9%9B%86">验证集</a><a class="tag" href="../../search.html?q=patience">patience</a><a class="tag" href="../../search.html?q=%E8%BF%87%E6%8B%9F%E5%90%88">过拟合</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>早停是在训练过程中持续监控验证集误差，当它连续若干轮（patience）不再下降时停止训练，并回滚到验证误差最低的那一轮权重。它是一种隐式正则化：限制模型在训练集上继续拟合噪声的时间，效果类似限制模型容量，但不需要改损失函数。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<p><img src="assets/early-stopping/fig1-curves.svg" alt="训练/验证损失与早停点" loading="lazy"></p>
+<p>读图要点：</p>
+<ul>
+<li>蓝色训练损失一直在降，红色验证损失先降后升；两条线在后期分叉，是过拟合的典型形状。</li>
+<li>绿色竖线是最佳轮次（验证损失最低），早停要保存的是这一轮的权重，而不是最后一轮的。</li>
+<li>灰色虚线是 patience 到期后的停止点：最佳轮次之后又等了 6 轮，验证损失没有改善才停。</li>
+<li>如果 patience 设得太小，可能被验证损失的噪声提前触发；太大则浪费算力、错过最佳点。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>防止过拟合</strong>：训练损失持续下降但验证损失回升时，继续训练只会记住噪声。</li>
+<li><strong>省算力</strong>：不必跑满预设 epoch，收敛后自动停。</li>
+<li><strong>超参搜索</strong>：作为训练循环的默认终止条件，减少每次试验的时间。</li>
+<li><strong>不适用</strong>：验证集很小、噪声很大时，早停点不可靠；此时应增大验证集、用交叉验证或更强的正则化。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>手段</th>
+<th>机制</th>
+<th>需要改模型</th>
+<th>成本</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>早停</td>
+<td>限制训练步数/有效容量</td>
+<td>否</td>
+<td>需验证集，几乎零额外算力</td>
+</tr>
+<tr>
+<td>L2 正则</td>
+<td>惩罚参数范数</td>
+<td>是（加损失项）</td>
+<td>需调 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span></span></span></span></td>
+</tr>
+<tr>
+<td>Dropout</td>
+<td>随机丢弃神经元</td>
+<td>是</td>
+<td>训练变慢</td>
+</tr>
+<tr>
+<td>数据增强</td>
+<td>扩充训练分布</td>
+<td>是</td>
+<td>预处理成本</td>
+</tr>
+</tbody>
+</table></div>
+<p>早停的优点是「免费」：只要本来就有验证集，几乎不用改代码；缺点是它依赖验证集，且不能替代数据增强等根本手段。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>设第 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">e</span></span></span></span> 轮验证损失为 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">val</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal">e</span><span class="mclose">)</span></span></span></span>，早停规则：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7387em;"></span><span class="mord"><span class="mord mathnormal">e</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7387em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mbin mtight">⋆</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.5895em;vertical-align:-0.8395em;"></span><span class="mop">ar<span style="margin-right:0.0139em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6679em;"><span style="top:-2.3557em;margin-left:0em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">e</span><span class="mrel mtight">≤</span><span class="mord mathnormal mtight" style="margin-right:0.0576em;">E</span></span></span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span><span class="mop">min</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.8395em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">val</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord mathnormal">e</span><span class="mclose">)</span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord text"><span class="mord">stop if </span></span><span class="mord mathnormal">e</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8747em;vertical-align:-0.136em;"></span><span class="mord"><span class="mord mathnormal">e</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7387em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mbin mtight">⋆</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≥</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">p</span></span></span></span></span></div>
+<p><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">p</span></span></span></span> 是 patience。最终模型参数取 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2828em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight"><span class="mord mathnormal mtight">e</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6183em;"><span style="top:-2.786em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="katex-sizing reset-size3 size1 mtight"><span class="mbin mtight">⋆</span></span></span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>。</p>
+<p><strong>手算例子</strong>：验证损失序列（epoch 1–12）：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8389em;vertical-align:-0.1944em;"></span><span class="mord">0.90</span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0.82</span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0.76</span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0.71</span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0.68</span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0.66</span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0.65</span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0.67</span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0.66</span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0.68</span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0.70</span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0.72</span></span></span></span></span></div>
+<ul>
+<li>最低点是 epoch 7（0.65）。</li>
+<li>若 patience=2：epoch 8 没改善、epoch 9 回到 0.66 仍高于 0.65，连续 2 轮未改善，在 epoch 9 停止，回滚到 epoch 7。</li>
+<li>若 patience=5：要等到 epoch 12 仍未低于 0.65，才停止。</li>
+<li>注意 epoch 9 的 0.66 与最低点只差 0.01，若验证集噪声大，patience 太小会误停。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>需要验证集</strong>：早停只看验证误差，不能用训练误差或测试集。</li>
+<li><strong>回滚最佳权重</strong>：停止后取验证最优轮次的参数，而不是最后一轮。</li>
+<li><strong>patience 控制容忍度</strong>：越大越不容易被噪声误停，但浪费算力、可能过拟合。</li>
+<li><strong>隐式正则化</strong>：限制训练步数等价于限制参数离开初始化的距离，效果类似 L2。</li>
+<li><strong>不减少数据</strong>：它只是提前结束训练，训练集大小不变。</li>
+<li><strong>验证集会被「偷看」</strong>：反复用同一验证集调早停/超参，验证误差会偏乐观，最终要用独立测试集。</li>
+<li><strong>与学习率调度配合</strong>：学习率下降后验证损失可能再次改善，早停应 patience 足够大以等到这次改善。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>早停根据训练集损失选择轮次</td>
+<td>训练损失通常一直下降，无法指示过拟合</td>
+<td>早停看验证集损失</td>
+</tr>
+<tr>
+<td>早停选出的模型在测试集上必然最优</td>
+<td>验证集与测试集分布不同</td>
+<td>验证最优只是估计，测试可能不同</td>
+</tr>
+<tr>
+<td>patience 越小越好</td>
+<td>太小会被验证噪声提前触发</td>
+<td>patience 要在噪声与算力间权衡</td>
+</tr>
+<tr>
+<td>早停减少了训练数据量</td>
+<td>数据没变，只是训练步数变少</td>
+<td>早停限制训练时长/有效容量</td>
+</tr>
+<tr>
+<td>早停可以替代所有正则化</td>
+<td>它不改变模型结构或损失</td>
+<td>常与 L2、Dropout、数据增强一起用</td>
+</tr>
+<tr>
+<td>早停后应保留最后一轮权重</td>
+<td>最后一轮通常已过拟合</td>
+<td>回滚到验证最优轮次</td>
+</tr>
+<tr>
+<td>用测试集做早停没问题</td>
+<td>测试集信息泄漏，评估失真</td>
+<td>早停只能用验证集</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>机制判断</strong>：问早停看哪个集合、保存哪轮权重。</li>
+<li><strong>patience</strong>：给验证损失序列和 patience，问何时停止、选哪轮。</li>
+<li><strong>与正则化关系</strong>：问早停为什么算正则化。</li>
+<li><strong>数据泄漏</strong>：问用测试集早停错在哪。</li>
+<li><strong>曲线判断</strong>：给训练/验证曲线，问是否过拟合、该不该早停。</li>
+<li><strong>与学习率调度</strong>：问余弦退火后验证损失再次下降，早停该如何设置。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>为什么早停等价于 L2 正则？</strong>
+把训练看成从初始化 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 出发的连续运动，早停限制的是「走多远」。在二次损失、梯度流的近似下，早停的解与岭回归的解形式相近，训练步数对应 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1/</span><span class="mord mathnormal">λ</span></span></span></span>。步数越少，参数越靠近初始化，有效容量越小。</p>
+</li>
+<li>
+<p><strong>patience 应该怎么设？</strong>
+取决于验证集大小、噪声和学习率调度。验证集小、噪声大时 patience 要大（如 10~20）；有学习率衰减时，要等到衰减后的改善出现。也可以监控平滑后的验证损失（指数移动平均）而不是原始值。</p>
+</li>
+<li>
+<p><strong>早停和交叉验证怎么结合？</strong>
+在每折训练内部用该折的验证部分做早停，外层用另一折评估；或先固定早停轮数，再做 K 折。注意不要用外层评估折来早停，否则评估会乐观。</p>
+</li>
+<li>
+<p><strong>早停能防止过拟合，为什么还需要权重衰减？</strong>
+早停只限制训练时间，不直接约束参数范数；某些方向可能已经走得很大。权重衰减持续把参数拉向 0，二者作用互补。实践中常同时使用，早停负责终止，权重衰减负责形状。</p>
+</li>
+<li>
+<p><strong>早停对学习率很敏感吗？</strong>
+敏感。学习率大时验证损失抖动大，最佳点难判断；学习率太小则收敛慢，早停可能误以为不再改善。通常配合学习率 warmup/衰减、梯度裁剪，让验证曲线更平滑。</p>
+</li>
+<li>
+<p><strong>训练损失和验证损失都高，是早停能解决的吗？</strong>
+不是。两者都高说明欠拟合（模型容量不足/训练不够），早停只会更早停止，反而更差。此时应增大模型、加特征、减小正则、延长训练。早停针对的是「训练低、验证高」的过拟合。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>验证损失为 0.8,0.7,0.65,0.66,0.67,0.68，patience=2，何时停止、选哪轮？</p>
+<details><summary>答案</summary><div class="details-body">最佳 epoch 3（0.65）；epoch 4、5 连续两轮未改善，epoch 5 停止，回滚到 epoch 3。</div></details>
+</li>
+<li>
+<p>为什么不能用测试集做早停？</p>
+<details><summary>答案</summary><div class="details-body">测试集信息会泄漏到模型选择中，最终评估会偏乐观，失去独立性。</div></details>
+</li>
+<li>
+<p>训练损失和验证损失都很高，早停有用吗？</p>
+<details><summary>答案</summary><div class="details-body">没用，这是欠拟合；应增加容量/训练更久，而不是提前停止。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">2 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">9 月 9 日 第 10 题</span><span class="qr-type">单选</span><span class="qr-text">预训练停训应看多任务验证表现，而非单点训练 loss。</span></li><li class="qrow"><span class="qr-no">8 月 5 日 第 17 题</span><span class="qr-type">多选</span><span class="qr-text">早停按验证集表现选轮次，patience 允许连续若干轮不降；验证最优不保证测试最优。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="cross-entropy-loss.html"><small>深度学习基础 上一张</small>← 交叉熵损失与 Softmax</a>
+  <a class="next" href="adversarial-examples.html"><small>深度学习基础 下一张</small>对抗样本与对抗攻击 →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+
+
+</body>
+</html>

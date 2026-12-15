@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>梯度检查点与 ZeRO-Offload · AI 学习站</title>
+<meta name="description" content="梯度检查点（activation checkpointing）不保存全部中间激活，反向时从少量检查点重算前向，用时间换显存；ZeRO-Offload 把优化器状态/参数/梯度搬…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/llm-engineering.html">大模型与工程</a> <span>/</span> <b>梯度检查点与 ZeRO-Offload</b></nav>
+<h1 class="card-title">梯度检查点与 ZeRO-Offload</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
+  <a class="count" href="#exam-qs">考过 <b>2</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=Checkpointing">Checkpointing</a><a class="tag" href="../../search.html?q=ZeRO-Offload">ZeRO-Offload</a><a class="tag" href="../../search.html?q=%E6%BF%80%E6%B4%BB%E6%98%BE%E5%AD%98">激活显存</a><a class="tag" href="../../search.html?q=CPU%E5%8D%B8%E8%BD%BD">CPU卸载</a><a class="tag" href="../../search.html?q=%E9%87%8D%E7%AE%97">重算</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>梯度检查点（activation checkpointing）不保存全部中间激活，反向时从少量检查点重算前向，用时间换显存；ZeRO-Offload 把优化器状态/参数/梯度搬到 CPU 内存或 NVMe，用 PCIe 带宽换显存。两者解决的是不同对象（激活 vs 模型状态），可以叠加，目的都是训练更大的模型；它们影响训练，不影响纯前向推理。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<div class="mermaid-wrap"><pre class="mermaid">flowchart LR
+  subgraph CKPT[Checkpointing]
+    F1[前向只存检查点] --&gt; B1[反向重算区间前向]
+    B1 --&gt; G1[得到梯度]
+  end
+  subgraph OFF[ZeRO-Offload]
+    GPU[GPU 计算] &lt;--&gt;|PCIe| CPU[CPU 内存/NVMe&lt;br/&gt;优化器状态/参数]
+  end
+  CKPT --&gt; MEM[省激活显存]
+  OFF --&gt; MEM2[省模型状态显存]
+</pre></div>
+<p>读图要点：</p>
+<ul>
+<li>Checkpointing 省的是「激活」：前向不存全部中间张量，反向重算。</li>
+<li>Offload 省的是「模型状态」：优化器状态/参数放 CPU/NVMe，需要时搬回 GPU。</li>
+<li>两者作用对象不同，可以同时用。</li>
+<li>代价都是速度/带宽：重算多一次前向，offload 多 PCIe 传输。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>激活显存爆炸</strong>：深层/长序列训练，激活占大头 → checkpointing。</li>
+<li><strong>优化器状态爆炸</strong>：Adam 状态是参数量的 12 倍字节 → offload/ZeRO。</li>
+<li><strong>单卡/少卡训练大模型</strong>：offload 到 CPU/NVMe。</li>
+<li><strong>不适用</strong>：纯推理（无反向/优化器状态）、PCIe 带宽极低（offload 得不偿失）。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>手段</th>
+<th>省什么</th>
+<th>代价</th>
+<th>影响阶段</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Checkpointing</td>
+<td>激活</td>
+<td>反向多一次前向</td>
+<td>训练</td>
+</tr>
+<tr>
+<td>ZeRO-Offload</td>
+<td>优化器/参数/梯度</td>
+<td>PCIe/NVMe 传输</td>
+<td>训练</td>
+</tr>
+<tr>
+<td>ZeRO-3</td>
+<td>模型状态分片</td>
+<td>通信</td>
+<td>训练</td>
+</tr>
+<tr>
+<td>量化</td>
+<td>权重/激活位宽</td>
+<td>精度</td>
+<td>训练/推理</td>
+</tr>
+<tr>
+<td>PagedAttention</td>
+<td>KV 碎片</td>
+<td>管理开销</td>
+<td>推理</td>
+</tr>
+</tbody>
+</table></div>
+<p>选错手段：激活大却去 offload 优化器，或模型状态大却只做 checkpointing，收益都不对。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>Checkpointing 显存：若分 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span></span></span></span> 段，每段存边界激活，显存约</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">M</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">act</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.0463em;vertical-align:-0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0315em;">k</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">M</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">full</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">M</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">segment</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span></span></div>
+<p><strong>手算例子</strong>：100 层，每层激活 1GB。</p>
+<ul>
+<li>全存：100GB。</li>
+<li>每 10 层一个检查点：存 10 个边界（10GB）+ 反向重算一段（10GB），峰值约 20GB。</li>
+<li>代价：反向多算约一次前向（+33% 计算）。</li>
+<li>Offload：把 84GB Adam 状态搬到 CPU，GPU 只留 28GB 模型+梯度，但每步要 PCIe 传输。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>Checkpointing 省激活</strong>：用重算换显存，反向变慢。</li>
+<li><strong>Offload 省模型状态</strong>：用 PCIe/NVMe 带宽换显存。</li>
+<li><strong>两者可叠加</strong>：激活和状态都大时一起用。</li>
+<li><strong>不影响纯推理</strong>：没有反向/优化器状态，checkpointing/offload 不参与。</li>
+<li><strong>Checkpointing 分段数可调</strong>：段多省显存但重算多。</li>
+<li><strong>Offload 受带宽限制</strong>：PCIe 慢时训练会卡在传输。</li>
+<li><strong>与 ZeRO 配合</strong>：ZeRO-Offload 是 ZeRO 的扩展，把分片状态卸载。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Checkpointing 省的是优化器状态</td>
+<td>它省激活</td>
+<td>优化器状态靠 ZeRO/offload</td>
+</tr>
+<tr>
+<td>Offload 搬的是激活</td>
+<td>它搬参数/优化器状态/梯度</td>
+<td>激活靠 checkpointing</td>
+</tr>
+<tr>
+<td>两者不能一起用</td>
+<td>作用对象不同</td>
+<td>可以叠加</td>
+</tr>
+<tr>
+<td>两者会拖慢纯推理</td>
+<td>推理没有反向/优化器</td>
+<td>不影响纯前向推理</td>
+</tr>
+<tr>
+<td>Checkpointing 不增加计算</td>
+<td>反向要重算前向</td>
+<td>计算量增加</td>
+</tr>
+<tr>
+<td>Offload 没有带宽代价</td>
+<td>PCIe/NVMe 传输很贵</td>
+<td>受带宽限制</td>
+</tr>
+<tr>
+<td>Checkpointing 能省权重显存</td>
+<td>权重仍要存</td>
+<td>只省激活</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>对象区分</strong>：问 checkpointing/offload 各省什么（本卡考题）。</li>
+<li><strong>代价</strong>：问重算/PCIe 传输。</li>
+<li><strong>叠加</strong>：问能否一起用。</li>
+<li><strong>推理影响</strong>：问是否影响纯推理。</li>
+<li><strong>分段数</strong>：问 checkpointing 段数与显存/计算。</li>
+<li><strong>ZeRO 阶段</strong>：问 offload 与 ZeRO-1/2/3 的关系。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>Checkpointing 为什么能省显存？</strong>
+前向只保存少量检查点（每段边界），段内激活丢弃；反向需要时从检查点重算该段前向，恢复激活后再反传。显存从 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">O</span><span class="mopen">(</span><span class="mord mathnormal">L</span><span class="mclose">)</span></span></span></span> 降到 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">O</span><span class="mopen">(</span><span class="mord mathnormal">L</span><span class="mord">/</span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mclose">)</span></span></span></span>，计算增加约一次前向。</p>
+</li>
+<li>
+<p><strong>Offload 为什么能训练更大模型？</strong>
+Adam 状态是参数量的 12 倍字节，占显存大头；把它放到 CPU 内存/NVMe，GPU 只保留当前计算需要的分片。代价是每步 PCIe/NVMe 传输，速度受带宽限制。</p>
+</li>
+<li>
+<p><strong>Checkpointing 和 FlashAttention 的 recomputation 有什么区别？</strong>
+FlashAttention 在注意力内部重算，是为了避免物化 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">n</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">n</span></span></span></span> 矩阵；checkpointing 是整层/整段的重算，为了省激活。两者思想相同（重算换显存），粒度不同。</p>
+</li>
+<li>
+<p><strong>Offload 适合什么硬件？</strong>
+PCIe 4.0/5.0 + 大内存的机器；NVMe offload 更慢但容量大。若 PCIe 带宽低、CPU 内存小，offload 会成为瓶颈，不如用 ZeRO-3/多卡。</p>
+</li>
+<li>
+<p><strong>Checkpointing 分段数怎么选？</strong>
+段多则显存低但重算多；段少则反之。常用每层/每几层一个检查点，按显存预算和速度调。可以用 profiler 找峰值。</p>
+</li>
+<li>
+<p><strong>两者和量化能一起用吗？</strong>
+能。量化降权重/激活位宽，checkpointing 省激活数量，offload 省状态；组合能进一步降显存，但要权衡精度和速度。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>Checkpointing 省的是什么？代价是什么？</p>
+<details><summary>答案</summary><div class="details-body">省激活显存，代价是反向重算前向、计算变慢。</div></details>
+</li>
+<li>
+<p>ZeRO-Offload 搬的是什么？</p>
+<details><summary>答案</summary><div class="details-body">优化器状态/参数/梯度到 CPU 内存或 NVMe。</div></details>
+</li>
+<li>
+<p>两者会影响纯推理吗？</p>
+<details><summary>答案</summary><div class="details-body">不会，推理没有反向和优化器状态。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">2 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">10 月 27 日 第 19 题</span><span class="qr-type">多选</span><span class="qr-text">Checkpointing 重算前向省激活，ZeRO-Offload 把状态搬到 CPU/NVMe；二者可叠加，但不影响纯推理。</span></li><li class="qrow"><span class="qr-no">9 月 22 日 第 18 题</span><span class="qr-type">多选</span><span class="qr-text">Checkpointing 重算省激活，Offload 搬状态到 CPU/NVMe；二者可叠加，不影响纯推理。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="moe.html"><small>大模型与工程 上一张</small>← 混合专家模型（MoE）与专家并行</a>
+  <a class="next" href="inference-latency.html"><small>大模型与工程 下一张</small>推理延迟优化：KV Cache、量化与批处理 →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/mermaid.min.js"></script>
+<script src="../../assets/mermaid-init.js"></script>
+
+</body>
+</html>

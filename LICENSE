@@ -1,0 +1,50 @@
+本仓库采用双许可 / This repository is dual-licensed.
+
+1. 讲解内容 / Explanatory content
+   ---------------------------------
+   知识卡文字、讲解、图解与配图、自测题等个人学习笔记
+   （q1/cards/ 下的页面与 q1/cards/assets/ 下的图），采用
+   知识共享 署名-非商业性使用-相同方式共享 4.0 国际许可协议
+   (CC BY-NC-SA 4.0) 授权：
+   https://creativecommons.org/licenses/by-nc-sa/4.0/
+   中文版：https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans
+
+   The knowledge-card text, explanations, diagrams and self-test questions
+   are personal study notes licensed under the Creative Commons
+   Attribution-NonCommercial-ShareAlike 4.0 International License.
+
+   署名 / Attribution: simonshi-stu (https://github.com/simonshi-stu/huawei-ai-exam-notes)
+
+2. 网站代码 / Website code
+   ------------------------
+   网站的 HTML 模板、样式与脚本（assets/ 下的 style.css、app.js、search.js、
+   mermaid-init.js 等）采用下面的 MIT 许可证。
+   KaTeX 与 mermaid 等第三方库保留其各自的许可证（均为 MIT）。
+
+   The site's HTML templates, styles and scripts are licensed under the MIT
+   License below. Bundled third-party libraries (KaTeX, mermaid) keep their
+   own licenses.
+
+--------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2026 simonshi-stu
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

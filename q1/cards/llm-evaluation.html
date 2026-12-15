@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>大模型评测：基准、指标与污染 · AI 学习站</title>
+<meta name="description" content="大模型评测要按任务选指标：有唯一答案的选择/数学题用准确率/精确匹配；开放生成用 LLM-as-judge、人工评估或任务指标（BLEU/ROUGE 相关性弱）；语言建模看困惑…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/evaluation.html">模型评估</a> <span>/</span> <b>大模型评测：基准、指标与污染</b></nav>
+<h1 class="card-title">大模型评测：基准、指标与污染</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#ec4899" href="../category/evaluation.html">📏 模型评估</a>
+  <a class="count" href="#exam-qs">考过 <b>2</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=LLM%E8%AF%84%E6%B5%8B">LLM评测</a><a class="tag" href="../../search.html?q=%E5%9F%BA%E5%87%86">基准</a><a class="tag" href="../../search.html?q=%E5%87%86%E7%A1%AE%E7%8E%87">准确率</a><a class="tag" href="../../search.html?q=%E5%9B%B0%E6%83%91%E5%BA%A6">困惑度</a><a class="tag" href="../../search.html?q=Pass%40k">Pass@k</a><a class="tag" href="../../search.html?q=%E4%BA%BA%E5%B7%A5%E8%AF%84%E4%BC%B0">人工评估</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>大模型评测要按任务选指标：有唯一答案的选择/数学题用准确率/精确匹配；开放生成用 LLM-as-judge、人工评估或任务指标（BLEU/ROUGE 相关性弱）；语言建模看困惑度；代码看 Pass@k。还要防评测集污染、注意提示/解码配置一致，并把离线分数与真实业务指标结合。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<div class="mermaid-wrap"><pre class="mermaid">flowchart LR
+  T[任务类型] --&gt; C{有唯一答案?}
+  C --&gt;|是| A[Accuracy / Exact Match]
+  C --&gt;|否| O[开放生成]
+  O --&gt; J[LLM-as-Judge / 人工]
+  O --&gt; M[任务指标 BLEU/ROUGE/Pass@k]
+  A --&gt; R[报告 + 置信区间]
+  J --&gt; R
+  M --&gt; R
+  R --&gt; B[业务指标/AB]
+</pre></div>
+<p>读图要点：</p>
+<ul>
+<li>先看任务：唯一答案 vs 开放生成，指标完全不同。</li>
+<li>数学/选择题用 Accuracy/EM，代码用 Pass@k，翻译/摘要用 BLEU/ROUGE（但要谨慎）。</li>
+<li>开放对话更适合 LLM 裁判 + 人工抽检。</li>
+<li>最后都要回到业务指标，离线分数只是代理。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>模型选型</strong>：比较不同模型/版本。</li>
+<li><strong>能力诊断</strong>：数学、代码、推理、多语言。</li>
+<li><strong>回归测试</strong>：上线前防止能力退化。</li>
+<li><strong>不适用</strong>：单一分数概括所有能力；高风险场景不能只靠自动评测。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>任务</th>
+<th>指标</th>
+<th>注意</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>选择题/数学</td>
+<td>Accuracy/EM</td>
+<td>解析答案、格式容错</td>
+</tr>
+<tr>
+<td>代码</td>
+<td>Pass@k</td>
+<td>单元测试、采样配置</td>
+</tr>
+<tr>
+<td>翻译/摘要</td>
+<td>BLEU/ROUGE/BERTScore</td>
+<td>与人类判断相关性有限</td>
+</tr>
+<tr>
+<td>对话/写作</td>
+<td>LLM judge/人工</td>
+<td>偏差、校准</td>
+</tr>
+<tr>
+<td>语言建模</td>
+<td>困惑度</td>
+<td>不直接反映任务能力</td>
+</tr>
+</tbody>
+</table></div>
+<p>用错指标会得出错误结论：用 BLEU 评开放对话、用 Accuracy 评生成质量都不合适。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>准确率：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord"><span class="mord mathrm">Acc</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.0463em;vertical-align:-0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord text"><span class="mord cjk_fallback">总题数</span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord text"><span class="mord cjk_fallback">答对题数</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></div>
+<p>置信区间（二项近似）：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord"><span class="mord mathrm">SE</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.44em;vertical-align:-0.7356em;"></span><span class="mord sqrt"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.7044em;"><span class="svg-align" style="top:-4.4em;"><span class="pstrut" style="height:4.4em;"></span><span class="mord" style="padding-left:1em;"><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.427em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">n</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord katex-accent"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">p</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1667em;"><span class="mord">^</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1944em;"><span></span></span></span></span></span><span class="mopen">(</span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord katex-accent"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6944em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">p</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1667em;"><span class="mord">^</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1944em;"><span></span></span></span></span></span><span class="mclose">)</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span><span style="top:-3.6644em;"><span class="pstrut" style="height:4.4em;"></span><span class="hide-tail" style="min-width:1.02em;height:2.48em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="2.48em" viewBox="0 0 400000 2592" preserveAspectRatio="xMinYMin slice"><path d="M424,2478
+c-1.3,-0.7,-38.5,-172,-111.5,-514c-73,-342,-109.8,-513.3,-110.5,-514
+c0,-2,-10.7,14.3,-32,49c-4.7,7.3,-9.8,15.7,-15.5,25c-5.7,9.3,-9.8,16,-12.5,20
+s-5,7,-5,7c-4,-3.3,-8.3,-7.7,-13,-13s-13,-13,-13,-13s76,-122,76,-122s77,-121,77,-121
+s209,968,209,968c0,-2,84.7,-361.7,254,-1079c169.3,-717.3,254.7,-1077.7,256,-1081
+l0 -0c4,-6.7,10,-10,18,-10 H400000
+v40H1014.6
+s-87.3,378.7,-272.6,1166c-185.3,787.3,-279.3,1182.3,-282,1185
+c-2,6,-10,9,-24,9
+c-8,0,-12,-0.7,-12,-2z M1001 80
+h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.7356em;"><span></span></span></span></span></span></span></span></span></span></div>
+<p><strong>手算例子</strong>：5200 道数学题，答对 3640 道。</p>
+<ul>
+<li>准确率 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.3669em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">3640/5200</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.70</span></span></span></span>。</li>
+<li>标准误 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.3669em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.24em;vertical-align:-0.305em;"></span><span class="mord sqrt"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.935em;"><span class="svg-align" style="top:-3.2em;"><span class="pstrut" style="height:3.2em;"></span><span class="mord" style="padding-left:1em;"><span class="mord">0.7</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord">0.3/5200</span></span></span><span style="top:-2.895em;"><span class="pstrut" style="height:3.2em;"></span><span class="hide-tail" style="min-width:1.02em;height:1.28em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="1.28em" viewBox="0 0 400000 1296" preserveAspectRatio="xMinYMin slice"><path d="M263,681c0.7,0,18,39.7,52,119
+c34,79.3,68.167,158.7,102.5,238c34.3,79.3,51.8,119.3,52.5,120
+c340,-704.7,510.7,-1060.3,512,-1067
+l0 -0
+c4.7,-7.3,11,-11,19,-11
+H40000v40H1012.3
+s-271.3,567,-271.3,567c-38.7,80.7,-84,175,-136,283c-52,108,-89.167,185.3,-111.5,232
+c-22.3,46.7,-33.8,70.3,-34.5,71c-4.7,4.7,-12.3,7,-23,7s-12,-1,-12,-1
+s-109,-253,-109,-253c-72.7,-168,-109.3,-252,-110,-252c-10.7,8,-22,16.7,-34,26
+c-22,17.3,-33.3,26,-34,26s-26,-26,-26,-26s76,-59,76,-59s76,-60,76,-60z
+M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.305em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.00636</span></span></span></span>，约 0.64 个百分点。</li>
+<li>95% 置信区间约 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">0.70</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">±</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.0125</span></span></span></span>，即 68.7%~71.3%。</li>
+<li>两个模型差 1 个百分点时，要看是否超过置信区间/做配对检验。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>任务匹配</strong>：指标要对应任务目标，不能一套指标打天下。</li>
+<li><strong>答案解析</strong>：生成式模型的答案要抽取/归一化（数字、单位、格式）。</li>
+<li><strong>采样配置</strong>：温度、top-p、few-shot、prompt 要一致，否则不可比。</li>
+<li><strong>污染控制</strong>：测试集不能进训练/微调/prompt。</li>
+<li><strong>置信区间</strong>：小样本/小差异要报告不确定性。</li>
+<li><strong>多指标</strong>：准确率、鲁棒性、延迟、成本一起看。</li>
+<li><strong>人工校准</strong>：自动指标要与人工判断对齐。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>一个 benchmark 分数能代表所有能力</td>
+<td>能力是多维的</td>
+<td>要分任务/多指标</td>
+</tr>
+<tr>
+<td>困惑度低就说明问答能力强</td>
+<td>困惑度是语言建模</td>
+<td>任务能力要任务指标</td>
+</tr>
+<tr>
+<td>开放生成用 BLEU 就够</td>
+<td>BLEU 与人类判断相关性有限</td>
+<td>用 judge/人工/任务指标</td>
+</tr>
+<tr>
+<td>评测配置可以不同</td>
+<td>温度/prompt 会改变分数</td>
+<td>配置要一致</td>
+</tr>
+<tr>
+<td>小差异一定显著</td>
+<td>采样噪声/置信区间</td>
+<td>要做统计检验</td>
+</tr>
+<tr>
+<td>数学题用语义相似度评分</td>
+<td>需要精确答案</td>
+<td>用 Accuracy/EM</td>
+</tr>
+<tr>
+<td>公开榜单分数可信</td>
+<td>可能被污染</td>
+<td>用私有/新基准复核</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>指标选择</strong>：给任务，选 Accuracy/Pass@k/BLEU/judge（本卡考题）。</li>
+<li><strong>置信区间</strong>：给样本量和准确率，算标准误。</li>
+<li><strong>污染</strong>：问如何防/检测。</li>
+<li><strong>配置一致性</strong>：问温度/prompt 的影响。</li>
+<li><strong>答案解析</strong>：问生成式答案怎么判对。</li>
+<li><strong>人工评估</strong>：问什么时候必须人工。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>为什么数学题用 Accuracy 而不是困惑度？</strong>
+数学题有唯一答案，Accuracy 直接衡量答对比例；困惑度衡量模型对 token 的预测概率，不判断最终答案是否正确，可能「流畅但算错」。</p>
+</li>
+<li>
+<p><strong>生成式答案怎么判对？</strong>
+先解析出最终答案（正则/JSON/单位归一化），再与标准答案比较；数字题要处理等价形式（1/2 vs 0.5）、单位、精度。也可用符号计算/执行验证。</p>
+</li>
+<li>
+<p><strong>BLEU/ROUGE 为什么不够？</strong>
+它们基于 n-gram 重叠，对同义改写、语序、语义不敏感；与人类判断相关性有限。开放生成更适合 LLM judge/人工，或任务特定指标（事实性、忠实度）。</p>
+</li>
+<li>
+<p><strong>LLM-as-judge 怎么校准？</strong>
+用人工标注样本拟合/对齐，报告一致性（Kappa/Spearman）；控制位置/长度偏差，多裁判集成。裁判本身也可能被污染/有偏好。</p>
+</li>
+<li>
+<p><strong>评测集污染怎么防？</strong>
+训练前去重、测试集隔离、私有保留集、时间切分、canary 字符串、同义改写检测。公开榜单要谨慎解读。</p>
+</li>
+<li>
+<p><strong>离线评测好但线上差，为什么？</strong>
+分布漂移、提示/工具差异、延迟/成本约束、反馈回路、评测指标与业务目标不一致。上线前要做 AB/小流量，持续监控。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>1000 题答对 850，准确率和标准误是多少？</p>
+<details><summary>答案</summary><div class="details-body">0.85；SE=<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.24em;vertical-align:-0.305em;"></span><span class="mord sqrt"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.935em;"><span class="svg-align" style="top:-3.2em;"><span class="pstrut" style="height:3.2em;"></span><span class="mord" style="padding-left:1em;"><span class="mord">0.85</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord">0.15/1000</span></span></span><span style="top:-2.895em;"><span class="pstrut" style="height:3.2em;"></span><span class="hide-tail" style="min-width:1.02em;height:1.28em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="1.28em" viewBox="0 0 400000 1296" preserveAspectRatio="xMinYMin slice"><path d="M263,681c0.7,0,18,39.7,52,119
+c34,79.3,68.167,158.7,102.5,238c34.3,79.3,51.8,119.3,52.5,120
+c340,-704.7,510.7,-1060.3,512,-1067
+l0 -0
+c4.7,-7.3,11,-11,19,-11
+H40000v40H1012.3
+s-271.3,567,-271.3,567c-38.7,80.7,-84,175,-136,283c-52,108,-89.167,185.3,-111.5,232
+c-22.3,46.7,-33.8,70.3,-34.5,71c-4.7,4.7,-12.3,7,-23,7s-12,-1,-12,-1
+s-109,-253,-109,-253c-72.7,-168,-109.3,-252,-110,-252c-10.7,8,-22,16.7,-34,26
+c-22,17.3,-33.3,26,-34,26s-26,-26,-26,-26s76,-59,76,-59s76,-60,76,-60z
+M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.305em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.0113</span></span></span></span>。</div></details>
+</li>
+<li>
+<p>为什么代码评测用 Pass@k 而不是 BLEU？</p>
+<details><summary>答案</summary><div class="details-body">代码有单元测试判对错，Pass@k 衡量多次采样至少一次通过；BLEU 只看文本相似。</div></details>
+</li>
+<li>
+<p>评测配置不一致会怎样？</p>
+<details><summary>答案</summary><div class="details-body">温度/prompt/few-shot 改变分数，模型比较失真。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">2 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">10 月 23 日 第 4 题</span><span class="qr-type">单选</span><span class="qr-text">有唯一标准答案的数学题用准确率（精确匹配）。</span></li><li class="qrow"><span class="qr-no">9 月 18 日 第 4 题</span><span class="qr-type">单选</span><span class="qr-text">唯一答案的选择题用 Accuracy。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="roc-auc.html"><small>模型评估 上一张</small>← ROC 曲线与 AUC</a>
+  <a class="next" href="cross-validation.html"><small>模型评估 下一张</small>交叉验证 →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/mermaid.min.js"></script>
+<script src="../../assets/mermaid-init.js"></script>
+
+</body>
+</html>

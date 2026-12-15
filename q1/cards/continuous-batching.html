@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Continuous Batching（连续批处理） · AI 学习站</title>
+<meta name="description" content="Continuous batching 是迭代级调度：每个 decode step 结束后，已完成的请求立刻释放槽位，新请求马上填入，而不是等整批最慢的请求结束。它提高 GPU…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/llm-engineering.html">大模型与工程</a> <span>/</span> <b>Continuous Batching（连续批处理）</b></nav>
+<h1 class="card-title">Continuous Batching（连续批处理）</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
+  <a class="count" href="#exam-qs">考过 <b>1</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=continuous%20batching">continuous batching</a><a class="tag" href="../../search.html?q=%E9%9D%99%E6%80%81%E6%89%B9%E5%A4%84%E7%90%86">静态批处理</a><a class="tag" href="../../search.html?q=LLM%20serving">LLM serving</a><a class="tag" href="../../search.html?q=%E5%90%9E%E5%90%90">吞吐</a><a class="tag" href="../../search.html?q=%E8%B0%83%E5%BA%A6">调度</a><a class="tag" href="../../search.html?q=KV%20Cache">KV Cache</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>Continuous batching 是迭代级调度：每个 decode step 结束后，已完成的请求立刻释放槽位，新请求马上填入，而不是等整批最慢的请求结束。它提高 GPU 利用率、缩短平均等待时间，并能自然适配输出长度不一的请求。它不改变模型参数量，常与 PagedAttention、chunked prefill 配合使用。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<p><img src="assets/continuous-batching/fig1-batching.svg" alt="静态与连续批处理的时间线" loading="lazy"></p>
+<p>读图要点：</p>
+<ul>
+<li>上半部分是静态 batching：4 个请求同时开始，整批必须等最长的 R3 跑完，短请求结束后槽位空转。</li>
+<li>下半部分是 continuous batching：R2 结束后立刻接入 R5，R4 结束后接入 R6，槽位持续被利用。</li>
+<li>灰底/绿底表示一批的存活区间；空白越少，GPU 利用率越高。</li>
+<li>请求长度差异越大，连续批处理的优势越明显。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>LLM 在线服务</strong>：请求输出长度差异大，静态批处理浪费严重。</li>
+<li><strong>高吞吐推理</strong>：vLLM、TensorRT-LLM、TGI 等框架的核心调度策略。</li>
+<li><strong>混合负载</strong>：短问答与长生成共存。</li>
+<li><strong>不适用</strong>：所有请求长度几乎一致、且离线吞吐优先时，静态批处理也能接近最优。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>策略</th>
+<th>调度粒度</th>
+<th>槽位利用</th>
+<th>平均等待</th>
+<th>变长适应</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>静态 batching</td>
+<td>整批</td>
+<td>低（等最长）</td>
+<td>高</td>
+<td>差</td>
+</tr>
+<tr>
+<td>动态 batching</td>
+<td>按时间窗口</td>
+<td>中</td>
+<td>中</td>
+<td>中</td>
+</tr>
+<tr>
+<td>continuous batching</td>
+<td>每个 iteration</td>
+<td>高</td>
+<td>低</td>
+<td>好</td>
+</tr>
+</tbody>
+</table></div>
+<p>静态批处理的 batch 一旦组成就不能改，短请求完成后槽位只能空等；连续批处理把调度粒度降到单步，空出的槽位立即复用。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>设一批有 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">m</span></span></span></span> 个请求，长度 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8778em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner">…</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>。静态批处理的总步数：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3175em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">static</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.411em;vertical-align:-0.7277em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.4306em;"><span style="top:-2.3723em;margin-left:0em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span><span class="mop">max</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.7277em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></span></div>
+<p>槽位利用率为：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">U</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3175em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">static</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.2757em;vertical-align:-0.836em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.4397em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">m</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop"><span class="mop">max</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.6897em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.162em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2997em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.836em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></div>
+<p>连续批处理下，新请求在槽位释放时进入，利用率可接近 1；吞吐近似由总 token 数除以服务时间。</p>
+<p><strong>手算例子</strong>：4 个请求长度 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">4</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">2</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">8</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">3</span><span class="mclose">]</span></span></span></span>。</p>
+<ul>
+<li>静态：总步数 8，利用率 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">4</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">8</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">3</span><span class="mclose">)</span><span class="mord">/</span><span class="mopen">(</span><span class="mord">4</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">8</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">17/32</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8056em;vertical-align:-0.0556em;"></span><span class="mord">53%</span></span></span></span>。</li>
+<li>连续：R2 在 2 步后释放、R4 在 3 步后释放，可接入新请求，空转显著减少。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>迭代级调度</strong>：每个 decode step 都可改变 batch 组成。</li>
+<li><strong>提高吞吐</strong>：减少槽位空转，GPU 更满。</li>
+<li><strong>降低平均等待</strong>：短请求不必陪跑长请求。</li>
+<li><strong>适配变长输出</strong>：完成即释放，不必等最长者。</li>
+<li><strong>不改变模型</strong>：参数量、计算图不变。</li>
+<li><strong>依赖 KV Cache 管理</strong>：需要 PagedAttention 等机制处理碎片。</li>
+<li><strong>调度有开销</strong>：每步重组 batch、管理内存，需高效实现。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>连续批处理会减小模型参数量</td>
+<td>它只改变请求调度，不改网络结构</td>
+<td>模型参数量保持不变</td>
+</tr>
+<tr>
+<td>它只适合固定长度输出</td>
+<td>完成即释放槽位，正好适合变长输出</td>
+<td>连续批处理最适合输出长度差异大的请求</td>
+</tr>
+<tr>
+<td>静态批处理利用率总是更高</td>
+<td>静态批处理要等最长请求，短请求槽位空转</td>
+<td>长度差异大时连续批处理利用率更高</td>
+</tr>
+<tr>
+<td>连续批处理不需要 KV Cache 管理</td>
+<td>请求频繁进出会产生 KV 碎片</td>
+<td>需要 PagedAttention 等分页管理配合</td>
+</tr>
+<tr>
+<td>它增加单请求计算量</td>
+<td>每步仍只算当前 token 的 Q 与缓存 K/V</td>
+<td>单请求计算量不变，变的是批组成</td>
+</tr>
+<tr>
+<td>它只对训练有用</td>
+<td>连续批处理主要用于在线推理服务</td>
+<td>训练通常用固定 batch，推理才需要动态调度</td>
+</tr>
+<tr>
+<td>batch 越大延迟一定越低</td>
+<td>大 batch 会增加排队和单步时间</td>
+<td>要看吞吐/延迟权衡与请求分布</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>收益判断</strong>：提高 GPU 利用率、缩短平均等待、适应变长输出。</li>
+<li><strong>与静态对比</strong>：静态按最长请求对齐，连续批处理每个 iteration 重组 batch。</li>
+<li><strong>实现依赖</strong>：需要 PagedAttention 管理 KV、chunked prefill 混批长 prompt。</li>
+<li><strong>调度策略</strong>：FCFS、优先级、公平性都会影响尾延迟。</li>
+<li><strong>指标</strong>：吞吐、TTFT、TPOT、P99 延迟和 GPU 利用率。</li>
+<li><strong>适用场景</strong>：在线服务、长短请求混合；离线同长请求收益较小。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>为什么静态批处理会浪费 GPU？</strong>
+batch 按最长请求对齐，短请求完成后其槽位不能接新请求，只能空转到整批结束；长度差异越大，浪费越严重。</p>
+</li>
+<li>
+<p><strong>continuous batching 和 dynamic batching 有什么区别？</strong>
+动态批处理按时间窗口攒请求，窗口内仍是一个固定 batch；连续批处理在每个 iteration 重组 batch，粒度更细，能即时回收槽位。</p>
+</li>
+<li>
+<p><strong>它和 PagedAttention 什么关系？</strong>
+连续批处理让请求频繁进出，KV Cache 的分配/释放变得碎片化；PagedAttention 用固定页和页表管理 KV，避免碎片和浪费，两者常一起用。</p>
+</li>
+<li>
+<p><strong>chunked prefill 是什么？</strong>
+把长 prompt 的 prefill 切成小块，与 decode 请求混批，避免长 prefill 阻塞 decode、降低尾延迟；常与连续批处理配合。</p>
+</li>
+<li>
+<p><strong>连续批处理有什么代价？</strong>
+每步要重新组 batch、管理 KV 页、处理不同序列长度，调度和内存管理开销增加；实现不好可能抵消收益。</p>
+</li>
+<li>
+<p><strong>怎么评估效果？</strong>
+看吞吐（tokens/s）、TTFT、TPOT、P99 延迟和 GPU 利用率；不同请求长度分布下收益不同，要用真实负载压测。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>4 个请求长度 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">[</span><span class="mord">4</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">2</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">8</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">3</span><span class="mclose">]</span></span></span></span>，静态批处理总步数？</p>
+<details><summary>答案</summary><div class="details-body"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mop">max</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">8</span></span></span></span> 步。</div></details>
+</li>
+<li>
+<p>连续批处理为什么不改变模型参数量？</p>
+<details><summary>答案</summary><div class="details-body">它只改请求调度，不改网络结构。</div></details>
+</li>
+<li>
+<p>连续批处理常和哪个 KV Cache 技术配合？</p>
+<details><summary>答案</summary><div class="details-body">PagedAttention（分页 KV Cache）。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">1 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">9 月 11 日 第 15 题</span><span class="qr-type">多选</span><span class="qr-text">连续批处理提高利用率、缩短等待、适配变长输出。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="advantage-function-rl.html"><small>大模型与工程 上一张</small>← 优势函数与广义优势估计（GAE）</a>
+  <a class="next" href="prompt-tuning.html"><small>大模型与工程 下一张</small>Prompt Tuning 与 Prefix Tuning →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+
+
+</body>
+</html>

@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>过拟合与正则化 · AI 学习站</title>
+<meta name="description" content="过拟合是模型记住了训练集的噪声/细节，训练误差低但验证/真实数据误差高。典型信号：训练损失持续降、验证损失先降后升、生成内容复述训练套话。对策是限制有效容量：更多/更干净的数据…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/classic-ml.html">经典机器学习</a> <span>/</span> <b>过拟合与正则化</b></nav>
+<h1 class="card-title">过拟合与正则化</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#22c55e" href="../category/classic-ml.html">🌳 经典机器学习</a>
+  <a class="count" href="#exam-qs">考过 <b>13</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=%E8%BF%87%E6%8B%9F%E5%90%88">过拟合</a><a class="tag" href="../../search.html?q=%E5%81%8F%E5%B7%AE%E6%96%B9%E5%B7%AE">偏差方差</a><a class="tag" href="../../search.html?q=%E6%AD%A3%E5%88%99%E5%8C%96">正则化</a><a class="tag" href="../../search.html?q=Dropout">Dropout</a><a class="tag" href="../../search.html?q=%E6%97%A9%E5%81%9C">早停</a><a class="tag" href="../../search.html?q=%E6%9D%83%E9%87%8D%E8%A1%B0%E5%87%8F">权重衰减</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>过拟合是模型记住了训练集的噪声/细节，训练误差低但验证/真实数据误差高。典型信号：训练损失持续降、验证损失先降后升、生成内容复述训练套话。对策是限制有效容量：更多/更干净的数据、权重衰减、Dropout、早停、数据增强、简化模型；后续 RLHF 可改善事实性与偏好，但不是过拟合的通用解药。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<p><img src="assets/overfitting-regularization/fig1-overfit.svg" alt="训练与验证误差曲线" loading="lazy"></p>
+<p>读图要点：</p>
+<ul>
+<li>蓝线训练误差随轮数持续下降，说明模型容量足够。</li>
+<li>红线验证误差先降后升，最低点约在第 29 轮，之后开始过拟合。</li>
+<li>两条线的差距随训练扩大，是过拟合的典型信号。</li>
+<li>早停取验证误差最低的检查点；正则化、数据增强、dropout 也能压住反弹。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>小数据/高容量模型</strong>：参数远多于样本，容易记住噪声。</li>
+<li><strong>训练集与真实分布不一致</strong>：模型学训练集特有时，真实提问上崩。</li>
+<li><strong>不适用</strong>：欠拟合（训练/验证都高）时，加正则会更差；应先加容量/训练更久。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>手段</th>
+<th>作用层面</th>
+<th>代价</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>更多数据/增强</td>
+<td>数据</td>
+<td>采集/标注成本</td>
+</tr>
+<tr>
+<td>L2 权重衰减</td>
+<td>参数范数</td>
+<td>需调 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span></span></span></span></td>
+</tr>
+<tr>
+<td>L1</td>
+<td>稀疏</td>
+<td>可能过度稀疏</td>
+</tr>
+<tr>
+<td>Dropout</td>
+<td>激活</td>
+<td>训练变慢</td>
+</tr>
+<tr>
+<td>早停</td>
+<td>训练时长</td>
+<td>需验证集</td>
+</tr>
+<tr>
+<td>减小模型</td>
+<td>容量</td>
+<td>可能欠拟合</td>
+</tr>
+<tr>
+<td>集成</td>
+<td>方差</td>
+<td>推理成本</td>
+</tr>
+</tbody>
+</table></div>
+<p>不同手段作用不同，组合通常比单一手段稳；但要避免过度正则导致欠拟合。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>L2 正则：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">L</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord text mtight"><span class="mord mtight">reg</span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">L</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.0574em;vertical-align:-0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">2</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">λ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mord">∥</span><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span><span class="mord"><span class="mord">∥</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8641em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span></span></span></div>
+<p>偏差-方差分解：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathbb">E</span><span class="mopen">[(</span><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.2079em;vertical-align:-0.25em;"></span><span class="mord katex-accent"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.9579em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.1076em;">f</span></span><span style="top:-3.2634em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.0833em;"><span class="mord">^</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1944em;"><span></span></span></span></span></span><span class="mclose"><span class="mclose">)</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8641em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mclose">]</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.9707em;vertical-align:-0.0833em;"></span><span class="mord"><span class="mord text"><span class="mord">Bias</span></span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8873em;"><span style="top:-3.1362em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord text"><span class="mord">Var</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8641em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">σ</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8641em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span></span></span></div>
+<p><strong>手算例子</strong>：训练误差 0.05、验证误差 0.35。</p>
+<ul>
+<li>差距 0.30，典型过拟合；若训练/验证都 0.35，是欠拟合。</li>
+<li>加 L2 后训练误差可能升到 0.15，验证降到 0.25，总泛化更好。</li>
+<li>早停 patience 太小可能提前停在欠拟合点；要结合验证曲线。</li>
+</ul>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>过拟合信号</strong>：训练低、验证高、差距随训练扩大。</li>
+<li><strong>正则化限制容量</strong>：L1/L2、Dropout、早停都降低有效自由度。</li>
+<li><strong>L1 稀疏、L2 平滑</strong>：L1 倾向少量非零，L2 倾向小权重。</li>
+<li><strong>Dropout 是训练期噪声</strong>：推理时关闭/缩放，相当于集成。</li>
+<li><strong>早停是隐式正则</strong>：限制训练步数，回滚验证最优。</li>
+<li><strong>数据质量优先</strong>：清洗/去重/增强通常比调正则更有效。</li>
+<li><strong>RLHF 不是过拟合解药</strong>：它优化偏好，不能替代数据/正则；奖励模型也可能被过优化。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>训练误差低就是好模型</td>
+<td>可能过拟合</td>
+<td>要看验证/测试误差</td>
+</tr>
+<tr>
+<td>加正则一定提升效果</td>
+<td>过度正则会欠拟合</td>
+<td>要调强度</td>
+</tr>
+<tr>
+<td>Dropout 在推理时也要开</td>
+<td>推理要确定性输出</td>
+<td>推理关闭/缩放</td>
+</tr>
+<tr>
+<td>早停看训练损失</td>
+<td>训练损失通常一直降</td>
+<td>看验证损失</td>
+</tr>
+<tr>
+<td>L1 和 L2 完全一样</td>
+<td>L1 稀疏、L2 平滑</td>
+<td>目标不同</td>
+</tr>
+<tr>
+<td>过拟合只能靠加数据</td>
+<td>正则/简化模型/早停也有效</td>
+<td>多手段组合</td>
+</tr>
+<tr>
+<td>RLHF 能解决过拟合</td>
+<td>它优化偏好，不解决容量/数据问题</td>
+<td>数据/正则才是根本</td>
+</tr>
+<tr>
+<td>多项式阶数取「样本数 − 1」最好，因为能穿过所有点</td>
+<td>插值多项式把噪声一起拟合，点间剧烈振荡</td>
+<td>按验证误差选阶</td>
+</tr>
+<tr>
+<td>为了不出风险，回归一律只用一次函数</td>
+<td>真实关系弯曲时会严重欠拟合</td>
+<td>复杂度由验证集或交叉验证决定</td>
+</tr>
+<tr>
+<td>阶数越高越好，因为训练误差总在下降</td>
+<td>训练误差小不等于泛化好</td>
+<td>验证误差呈 U 形，取最低点附近</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>现象判断</strong>：给训练/验证曲线，判断过拟合/欠拟合。</li>
+<li><strong>正则选择</strong>：L1 稀疏、L2 平滑、Dropout、早停。</li>
+<li><strong>早停</strong>：看哪个集合、保存哪轮。</li>
+<li><strong>偏差方差</strong>：问高偏差/高方差的表现与对策。</li>
+<li><strong>数据增强</strong>：问什么时候有用。</li>
+<li><strong>RLHF</strong>：问它解决什么、不解决什么。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>过拟合和欠拟合怎么区分？</strong>
+训练误差高、验证也高 → 欠拟合（容量不足/训练不够）；训练低、验证高 → 过拟合（容量过大/数据少/噪声）。看两者差距和绝对水平。</p>
+</li>
+<li>
+<p><strong>L1 为什么产生稀疏解？</strong>
+L1 的等高线是菱形，最优解容易落在坐标轴上，某些系数恰好为 0；L2 是圆形，系数通常都小但不为 0。稀疏性可用于特征选择。</p>
+</li>
+<li>
+<p><strong>Dropout 为什么能正则化？</strong>
+训练时随机丢弃神经元，迫使网络不依赖单个特征/路径，学到更鲁棒的表示；推理时用全部神经元并缩放，近似对指数多个子网络做集成。</p>
+</li>
+<li>
+<p><strong>早停和 L2 有什么关系？</strong>
+在二次损失/梯度流近似下，早停限制参数离开初始化的距离，效果类似 L2；二者都限制有效容量。常一起用。</p>
+</li>
+<li>
+<p><strong>数据增强为什么有效？</strong>
+它扩充了训练分布，让模型看到同一语义的不同变换，减少对特定噪声/视角的依赖；等价于注入先验（如平移不变、颜色不变）。</p>
+</li>
+<li>
+<p><strong>大模型预训练也会过拟合吗？</strong>
+会，但通常表现为记忆训练数据/重复套话/事实错误，而不是传统的小数据过拟合。对策包括去重、更多高质量数据、正则、早停、RLHF/DPO；评测要用分布外数据。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>训练误差 0.02、验证误差 0.30，是什么问题？怎么处理？</p>
+<details><summary>答案</summary><div class="details-body">过拟合；加数据/正则/早停/简化模型。</div></details>
+</li>
+<li>
+<p>L1 和 L2 的区别？</p>
+<details><summary>答案</summary><div class="details-body">L1 稀疏、可特征选择；L2 平滑、防共线。</div></details>
+</li>
+<li>
+<p>为什么 RLHF 不能替代正则化？</p>
+<details><summary>答案</summary><div class="details-body">RLHF 优化偏好/行为，不改变模型容量与数据噪声，过拟合仍需数据/正则处理。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">13 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">12 月 9 日 第 11 题</span><span class="qr-type">单选</span><span class="qr-text">多项式阶数是模型复杂度的旋钮，应按验证集或交叉验证误差，选在欠拟合与过拟合之间的位置。</span></li><li class="qrow"><span class="qr-no">10 月 28 日 第 5 题</span><span class="qr-type">单选</span><span class="qr-text">训练困惑度降、真实提问反弹且复述套话，是过拟合；用权重衰减/Dropout/早停，后续 RLHF 提升事实性。</span></li><li class="qrow"><span class="qr-no">10 月 21 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">训练 94/测试 57 是过拟合：Dropout、L2、更多数据、特征选择都可能改善；加层会加重。</span></li><li class="qrow"><span class="qr-no">10 月 14 日 第 5 题</span><span class="qr-type">单选</span><span class="qr-text">训练 97%、测试 58%，典型过拟合。</span></li><li class="qrow"><span class="qr-no">10 月 13 日 第 1 题</span><span class="qr-type">单选</span><span class="qr-text">训练误差小、验证误差大，是过拟合的典型信号。</span></li><li class="qrow"><span class="qr-no">10 月 13 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">推理时关闭 Dropout，使用全部神经元（通常缩放）。</span></li><li class="qrow"><span class="qr-no">10 月 13 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">L2、Dropout、更多数据都能减轻过拟合；学习率加到发散不是正则。</span></li><li class="qrow"><span class="qr-no">9 月 22 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">L1/L2/Dropout 是正则化；交叉验证是模型选择。</span></li><li class="qrow"><span class="qr-no">9 月 18 日 第 9 题</span><span class="qr-type">单选</span><span class="qr-text">过拟合是低偏差、高方差。</span></li><li class="qrow"><span class="qr-no">9 月 16 日 第 17 题</span><span class="qr-type">多选</span><span class="qr-text">欠拟合加容量/多训；正则和「双低」不是欠拟合。</span></li><li class="qrow"><span class="qr-no">9 月 8 日 第 19 题</span><span class="qr-type">多选</span><span class="qr-text">数据规模、正则化、数据多样性提升泛化；把验证集并入训练并训到零误差不是。</span></li><li class="qrow"><span class="qr-no">9 月 2 日 第 2 题</span><span class="qr-type">单选</span><span class="qr-text">训练/验证都低且走平，是欠拟合，应增容量。</span></li><li class="qrow"><span class="qr-no">8 月 19 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">Lasso 稀疏、岭回归唯一、正则越强模型越简单；L2 不会精确置零。</span></li></ul>
+</section>
+<nav class="pager">
+  <span></span>
+  <a class="next" href="linear-regression.html"><small>经典机器学习 下一张</small>线性回归与最小二乘 →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+
+
+</body>
+</html>

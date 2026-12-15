@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM-as-a-Judge 自动评估 · AI 学习站</title>
+<meta name="description" content="LLM-as-a-Judge 用强模型按评分标准给另一个模型的输出打分或做 A/B 比较，成本低、可扩展，适合开放生成评估。但它有位置偏差、长度/格式偏好、自我偏好、尺度漂移等…">
+<link rel="stylesheet" href="../../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../../q1/index.html" class="on">机考练习</a><a href="../../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+</header>
+<main class="wrap">
+
+<nav class="crumbs"><a href="../index.html">机考练习</a> <span>/</span> <a href="../category/index.html">知识卡</a> <span>/</span> <a href="../category/evaluation.html">模型评估</a> <span>/</span> <b>LLM-as-a-Judge 自动评估</b></nav>
+<h1 class="card-title">LLM-as-a-Judge 自动评估</h1>
+<div class="card-meta">
+  <a class="pill pill-cat" style="--c:#ec4899" href="../category/evaluation.html">📏 模型评估</a>
+  <a class="count" href="#exam-qs">考过 <b>2</b> 次</a>
+  
+  <a class="tag" href="../../search.html?q=LLM%E8%A3%81%E5%88%A4">LLM裁判</a><a class="tag" href="../../search.html?q=%E6%88%90%E5%AF%B9%E6%AF%94%E8%BE%83">成对比较</a><a class="tag" href="../../search.html?q=%E8%AF%84%E5%88%86%E9%87%8F%E8%A1%A8">评分量表</a><a class="tag" href="../../search.html?q=%E4%BD%8D%E7%BD%AE%E5%81%8F%E5%B7%AE">位置偏差</a><a class="tag" href="../../search.html?q=%E9%9B%86%E6%88%90%E8%AF%84%E4%BC%B0">集成评估</a>
+</div>
+<div class="card-layout">
+  <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
+  <article class="md"><h2 id="s1">1. 一句话结论</h2>
+<p>LLM-as-a-Judge 用强模型按评分标准给另一个模型的输出打分或做 A/B 比较，成本低、可扩展，适合开放生成评估。但它有位置偏差、长度/格式偏好、自我偏好、尺度漂移等问题。提升一致性靠：清晰量表 + few-shot 标杆、先写理由再打分、成对比较、多裁判集成、与人工校准。</p>
+<h2 id="s2">2. 图像化理解</h2>
+<div class="mermaid-wrap"><pre class="mermaid">flowchart LR
+  Q[问题] --&gt; A[回答 A]
+  Q --&gt; B[回答 B]
+  A --&gt; P[裁判 Prompt: 量表 + 示例 + 评分规则]
+  B --&gt; P
+  P --&gt; R1[裁判 1 打分/比较]
+  P --&gt; R2[裁判 2]
+  P --&gt; R3[裁判 3]
+  R1 --&gt; AGG[投票 / 加权 / 平均]
+  R2 --&gt; AGG
+  R3 --&gt; AGG
+  AGG --&gt; S[最终评分]
+  S --&gt; H[人工抽检校准]
+</pre></div>
+<p>读图要点：</p>
+<ul>
+<li>裁判看到的是问题 + 回答（或两个回答），prompt 里要给明确量表、示例和评分规则。</li>
+<li>多个裁判并行、再聚合，可以抵消单个模型的偏好和随机性。</li>
+<li>交换 A/B 顺序再评一次，可以检测位置偏差。</li>
+<li>最终仍要人工抽检校准，不能完全替代人。</li>
+</ul>
+<h2 id="s3">3. 它解决什么问题、用在哪类问题上</h2>
+<ul>
+<li><strong>开放生成评估</strong>：摘要、对话、写作没有唯一答案，BLEU/ROUGE 相关性差。</li>
+<li><strong>大规模 A/B</strong>：模型迭代快，人工评不过来。</li>
+<li><strong>偏好数据构造</strong>：用裁判生成偏好对，喂给 DPO/RLHF（要注意裁判偏差被放大）。</li>
+<li><strong>不适用</strong>：有唯一答案的任务（用精确匹配/单元测试）；高风险决策（医疗、法律）不能只靠裁判。</li>
+</ul>
+<h2 id="s4">4. 为什么要用它</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>方法</th>
+<th>与人类判断相关性</th>
+<th>成本</th>
+<th>适用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BLEU/ROUGE</td>
+<td>低，偏字面重叠</td>
+<td>低</td>
+<td>机器翻译早期</td>
+</tr>
+<tr>
+<td>BERTScore</td>
+<td>中</td>
+<td>中</td>
+<td>语义相似</td>
+</tr>
+<tr>
+<td>LLM-as-Judge</td>
+<td>较高（校准后）</td>
+<td>中</td>
+<td>开放生成</td>
+</tr>
+<tr>
+<td>人工评估</td>
+<td>最高</td>
+<td>高</td>
+<td>金标准、抽检</td>
+</tr>
+</tbody>
+</table></div>
+<p>LLM 裁判能理解语义、格式、事实性，比 n-gram 指标更接近人类；但它不是金标准，必须校准。</p>
+<h2 id="s5">5. 核心公式与计算</h2>
+<p>成对比较的 Bradley-Terry 模型：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">P</span><span class="mopen">(</span><span class="mord mathnormal">A</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≻</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0502em;">B</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.4em;vertical-align:-0.95em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">σ</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size3">(</span></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.2603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">A</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0502em;">B</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size3">)</span></span></span></span></span></span></span></div>
+<p>裁判给出 A 胜/负/平，聚合多个裁判：</p>
+<div class="math-display"><span class="katex-display"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord text"><span class="mord">score</span></span><span class="mopen">(</span><span class="mord mathnormal">A</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:3.0954em;vertical-align:-1.2671em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">M</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.8283em;"><span style="top:-1.8829em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">m</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span><span style="top:-4.3em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.109em;">M</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.2671em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">1</span><span class="mopen">[</span><span class="mord"><span class="mord text"><span class="mord">judge</span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.0573em;"><span style="top:-2.4559em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2441em;"><span></span></span></span></span></span></span><span class="mord text"><span class="mord"> </span><span class="mord cjk_fallback">选</span><span class="mord"> A</span></span><span class="mclose">]</span></span></span></span></span></div>
+<p><strong>手算例子</strong>：5 个裁判，3 个选 A、2 个选 B，A 的胜率 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">3/5</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.6</span></span></span></span>；若要求 95% 置信，样本太少，需要更多裁判或人工复核。交换顺序后再评，若 A 仍胜 3/5，说明位置偏差较小。</p>
+<h2 id="s6">6. 关键性质</h2>
+<ol>
+<li><strong>量表要具体</strong>：1~5 分每档要有描述，否则裁判尺度漂移。</li>
+<li><strong>先理由后分数</strong>：CoT 让评分有依据，减少随机性。</li>
+<li><strong>成对比较通常优于单点打分</strong>：人/模型对相对优劣更敏感，绝对分数不稳。</li>
+<li><strong>位置偏差</strong>：裁判可能偏好第一个或第二个回答，需交换顺序。</li>
+<li><strong>长度/格式偏差</strong>：更长、更结构化的回答容易被判高。</li>
+<li><strong>自我偏好</strong>：裁判可能偏爱同族模型的风格。</li>
+<li><strong>多裁判集成</strong>：投票/加权能降低单模型偏差，但成本上升。</li>
+</ol>
+<h2 id="s7">7. 常见错误说法</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>错误说法</th>
+<th>为什么错</th>
+<th>正确说法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>禁止裁判输出解释能让评分更一致</td>
+<td>没有解释更随机、无法校准</td>
+<td>先写理由再打分</td>
+</tr>
+<tr>
+<td>单点绝对打分一定比成对比较好</td>
+<td>绝对尺度容易漂移</td>
+<td>成对比较通常更稳</td>
+</tr>
+<tr>
+<td>调高 temperature 能让裁判更有创造性、评分更准</td>
+<td>评分需要稳定，高温增加噪声</td>
+<td>裁判应低温/确定性</td>
+</tr>
+<tr>
+<td>一个裁判就够了</td>
+<td>单模型有偏好和噪声</td>
+<td>多裁判集成 + 人工抽检</td>
+</tr>
+<tr>
+<td>裁判分数高就等于人类认为好</td>
+<td>裁判有长度/风格/自我偏好</td>
+<td>要与人工评估校准</td>
+</tr>
+<tr>
+<td>裁判模型越大越没有偏差</td>
+<td>大模型仍有位置/长度偏差</td>
+<td>偏差要靠实验设计控制</td>
+</tr>
+<tr>
+<td>裁判可以完全替代人工</td>
+<td>高风险场景需要人类判断</td>
+<td>裁判用于规模化，人工做金标准</td>
+</tr>
+<tr>
+<td>温度设为 0 就没有随机性偏差</td>
+<td>贪心解码仍有位置/格式偏差</td>
+<td>偏差不只来自采样</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="s8">8. 常见考法与变式</h2>
+<ul>
+<li><strong>提升一致性</strong>：问哪些策略有效（CoT、量表、few-shot、集成）。</li>
+<li><strong>偏差类型</strong>：问位置偏差、长度偏差、自我偏好怎么检测。</li>
+<li><strong>成对 vs 单点</strong>：问哪种更稳、为什么。</li>
+<li><strong>校准</strong>：问如何用人工标注校准裁判。</li>
+<li><strong>偏好数据</strong>：问裁判偏差如何影响 RLHF。</li>
+<li><strong>场景选择</strong>：开放生成用裁判，唯一答案用精确匹配。</li>
+</ul>
+<h2 id="s9">9. 延伸问题</h2>
+<ol>
+<li>
+<p><strong>为什么成对比较比单点打分更稳？</strong>
+人对/模型对「A 比 B 好」的相对判断比对「A 值 3.7 分」的绝对判断更一致；绝对分数受量表、心情、上下文影响。成对比较还能避免不同裁判的尺度差异。</p>
+</li>
+<li>
+<p><strong>位置偏差怎么检测和缓解？</strong>
+把 A/B 顺序交换再评一次，比较两次结果；若同一回答在第一位时胜率显著更高，就有位置偏差。缓解：随机顺序、两次取平均、在 prompt 里明确要求忽略顺序。</p>
+</li>
+<li>
+<p><strong>长度偏差怎么处理？</strong>
+在量表里明确「简洁性」要求，或对长度做回归校正；也可以让裁判先评估内容要点，再看长度。训练奖励模型时混入长度不同的偏好对，减少长度与质量的虚假相关。</p>
+</li>
+<li>
+<p><strong>裁判偏差如何影响 RLHF？</strong>
+奖励模型如果偏爱长回答/特定格式，策略会学会「更长更啰嗦」而不是更有用，这就是 reward hacking 的一种。需要多样性偏好数据、长度惩罚、人工抽检。</p>
+</li>
+<li>
+<p><strong>怎么校准裁判？</strong>
+用一批人工标注的样本，拟合裁判分数与人工分数的映射（如线性/isotonic），或调整 prompt/量表；报告与人工的一致性（Kappa、Spearman）。校准后仍要定期抽检。</p>
+</li>
+<li>
+<p><strong>多裁判集成怎么聚合？</strong>
+简单投票、按置信度加权、按与人工的一致性加权；也可以让裁判先辩论再投票。集成降低成本效益要权衡，通常 3 个裁判已能显著降方差。</p>
+</li>
+</ol>
+<h2 id="s10">11. 自测</h2>
+<ol>
+<li>
+<p>为什么裁判要交换 A/B 顺序？</p>
+<details><summary>答案</summary><div class="details-body">检测位置偏差；同一回答在第一位时若胜率更高，说明顺序影响判断。</div></details>
+</li>
+<li>
+<p>单点打分和成对比较，哪个更适合比较两个模型？</p>
+<details><summary>答案</summary><div class="details-body">成对比较，相对判断更一致，尺度差异更小。</div></details>
+</li>
+<li>
+<p>裁判与人工一致性怎么衡量？</p>
+<details><summary>答案</summary><div class="details-body">用 Cohen's Kappa、Spearman 相关、准确率等，与人工标注对比。</div></details>
+</li>
+</ol>
+</article>
+</div>
+<section class="exam-qs" id="exam-qs">
+  <h2>考过这张卡的题 <span class="muted">2 道</span></h2>
+  <p class="muted small">只列题号和考点，题目原文不公开。</p>
+  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 25 日 第 18 题</span><span class="qr-type">多选</span><span class="qr-text">让裁判先写理由、给清晰量表和示例、集成多个裁判，能提升一致性；禁止解释和只用单点打分反而不稳。</span></li><li class="qrow"><span class="qr-no">11 月 11 日 第 20 题</span><span class="qr-type">多选</span><span class="qr-text">交换位置、明确 rubric、多 judge 投票能降方差/偏差；调高 temperature 只会增加随机性。</span></li></ul>
+</section>
+<nav class="pager">
+  <a class="prev" href="benchmark-contamination.html"><small>模型评估 上一张</small>← 评测集污染（Benchmark Contamination）</a>
+  <a class="next" href="r-squared.html"><small>模型评估 下一张</small>决定系数 R² →</a>
+</nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../../assets/app.js"></script>
+<script src="../../assets/mermaid.min.js"></script>
+<script src="../../assets/mermaid-init.js"></script>
+
+</body>
+</html>
