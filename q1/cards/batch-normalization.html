@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#f43f5e" href="../category/dl-basics.html">🧠 深度学习基础</a>
   <a class="count" href="#exam-qs">考过 <b>6</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="batch-normalization"></span>
   <a class="tag" href="../../search.html?q=BN">BN</a><a class="tag" href="../../search.html?q=%E5%BD%92%E4%B8%80%E5%8C%96">归一化</a><a class="tag" href="../../search.html?q=%E5%86%85%E9%83%A8%E5%8D%8F%E5%8F%98%E9%87%8F%E5%81%8F%E7%A7%BB">内部协变量偏移</a><a class="tag" href="../../search.html?q=%E8%AE%AD%E7%BB%83%E4%B8%8E%E6%8E%A8%E7%90%86">训练与推理</a><a class="tag" href="../../search.html?q=CNN">CNN</a>
 </div>
 <div class="card-layout">
@@ -255,8 +255,8 @@ BN 的统计量跨样本，因此依赖 batch、训练推理不一致；LN 的�
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">6 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">12 月 4 日 第 6 题</span><span class="qr-type">单选</span><span class="qr-text">标准 Conv-BN-ReLU 把 BN 放在卷积线性输出之后、非线性激活之前。</span></li><li class="qrow"><span class="qr-no">11 月 11 日 第 8 题</span><span class="qr-type">单选</span><span class="qr-text">BN 的 eps 能兜住微小负方差；通道数/权重方差过大会让卷积输出方差累积、深层溢出。</span></li><li class="qrow"><span class="qr-no">10 月 27 日 第 18 题</span><span class="qr-type">多选</span><span class="qr-text">BN 训练用批统计、推理用滑动平均；小 batch 不稳；与 Dropout 同用可能训练/推理不一致。</span></li><li class="qrow"><span class="qr-no">10 月 22 日 第 7 题</span><span class="qr-type">单选</span><span class="qr-text">BN 让各层输入分布更稳，可用更大学习率，对初值也不那么挑。</span></li><li class="qrow"><span class="qr-no">10 月 9 日 第 6 题</span><span class="qr-type">单选</span><span class="qr-text">BN 加速收敛并降低对初始化的敏感度。</span></li><li class="qrow"><span class="qr-no">9 月 8 日 第 20 题</span><span class="qr-type">多选</span><span class="qr-text">BN 允许更大学习率、缓解内部协变量偏移；不是线性放大方差，也不能替代所有权重衰减。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Abatch-normalization">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-12-04-q06,2026-11-11-q08,2026-10-27-q18,2026-10-22-q07,2026-10-09-q06,2026-09-08-q20" data-list="card:batch-normalization"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="backpropagation.html"><small>深度学习基础 上一张</small>← 反向传播（Backpropagation）</a>
@@ -265,7 +265,11 @@ BN 的统计量跨样本，因此依赖 batch、训练推理不一致；LN 的�
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

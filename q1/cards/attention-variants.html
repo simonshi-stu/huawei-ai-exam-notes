@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#6366f1" href="../category/architectures.html">🏗️ 网络结构</a>
   <a class="count" href="#exam-qs">考过 <b>4</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="attention-variants"></span>
   <a class="tag" href="../../search.html?q=MHA">MHA</a><a class="tag" href="../../search.html?q=MQA">MQA</a><a class="tag" href="../../search.html?q=GQA">GQA</a><a class="tag" href="../../search.html?q=MLA">MLA</a><a class="tag" href="../../search.html?q=KV%20Cache">KV Cache</a><a class="tag" href="../../search.html?q=%E6%8E%A8%E7%90%86%E4%BC%98%E5%8C%96">推理优化</a>
 </div>
 <div class="card-layout">
@@ -215,8 +215,8 @@ decode 每生成一个 token 都要读全部历史 K/V，但计算量很小，�
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">4 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 11 日 第 13 题</span><span class="qr-type">单选</span><span class="qr-text">MLA 用低维隐向量联合压缩 K/V，显著降低 KV Cache。</span></li><li class="qrow"><span class="qr-no">10 月 23 日 第 18 题</span><span class="qr-type">多选</span><span class="qr-text">GQA 省 KV 不省 QKᵀ FLOPs；MQA 的 KV 是 GQA 的 1/4、MHA 的 1/32；缩放使方差归一。</span></li><li class="qrow"><span class="qr-no">10 月 22 日 第 11 题</span><span class="qr-type">单选</span><span class="qr-text">GQA 中多个 Query 头共享一组 K/V。</span></li><li class="qrow"><span class="qr-no">9 月 8 日 第 11 题</span><span class="qr-type">单选</span><span class="qr-text">GQA 让多组 Q 头共享 K/V，头数介于 MHA 与 MQA。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Aattention-variants">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-11-q13,2026-10-23-q18,2026-10-22-q11,2026-09-08-q11" data-list="card:attention-variants"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="video-multimodal-tokens.html"><small>网络结构 上一张</small>← 视频理解模型中的视觉 Token</a>
@@ -225,7 +225,11 @@ decode 每生成一个 token 都要读全部历史 K/V，但计算量很小，�
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

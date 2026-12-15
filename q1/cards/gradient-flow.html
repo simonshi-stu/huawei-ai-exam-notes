@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#f43f5e" href="../category/dl-basics.html">🧠 深度学习基础</a>
   <a class="count" href="#exam-qs">考过 <b>1</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="gradient-flow"></span>
   <a class="tag" href="../../search.html?q=%E6%A2%AF%E5%BA%A6%E6%B6%88%E5%A4%B1">梯度消失</a><a class="tag" href="../../search.html?q=%E6%A2%AF%E5%BA%A6%E7%88%86%E7%82%B8">梯度爆炸</a><a class="tag" href="../../search.html?q=%E9%93%BE%E5%BC%8F%E6%B3%95%E5%88%99">链式法则</a><a class="tag" href="../../search.html?q=%E6%AE%8B%E5%B7%AE">残差</a><a class="tag" href="../../search.html?q=ReLU">ReLU</a><a class="tag" href="../../search.html?q=%E6%A2%AF%E5%BA%A6%E8%A3%81%E5%89%AA">梯度裁剪</a>
 </div>
 <div class="card-layout">
@@ -222,8 +222,8 @@
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">1 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 20 日 第 20 题</span><span class="qr-type">多选</span><span class="qr-text">ReLU 正半轴梯度不衰减、残差提供恒等路径、BN 稳定尺度，都能缓解梯度消失；调小学习率不对症。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Agradient-flow">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-20-q20" data-list="card:gradient-flow"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="loss-function-selection.html"><small>深度学习基础 上一张</small>← 损失函数选择：分类、回归与排序</a>
@@ -232,7 +232,11 @@
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#6366f1" href="../category/architectures.html">🏗️ 网络结构</a>
   <a class="count" href="#exam-qs">考过 <b>7</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="rnn-lstm"></span>
   <a class="tag" href="../../search.html?q=RNN">RNN</a><a class="tag" href="../../search.html?q=LSTM">LSTM</a><a class="tag" href="../../search.html?q=GRU">GRU</a><a class="tag" href="../../search.html?q=BPTT">BPTT</a><a class="tag" href="../../search.html?q=%E6%A2%AF%E5%BA%A6%E6%B6%88%E5%A4%B1">梯度消失</a><a class="tag" href="../../search.html?q=%E9%97%A8%E6%8E%A7">门控</a>
 </div>
 <div class="card-layout">
@@ -230,8 +230,8 @@ BPTT 沿时间展开，梯度要穿过每个时间步；Transformer 的注意力
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">7 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">12 月 9 日 第 19 题</span><span class="qr-type">多选</span><span class="qr-text">LSTM 和 GRU 在循环结构上加了门控来缓解长程梯度衰减；卷积网络和自注意力模型都没有循环。</span></li><li class="qrow"><span class="qr-no">11 月 11 日 第 9 题</span><span class="qr-type">单选</span><span class="qr-text">循环神经网络有环/时间依赖，不属于前馈网络；CNN、MLP、全连接都是前馈。</span></li><li class="qrow"><span class="qr-no">11 月 6 日 第 12 题</span><span class="qr-type">单选</span><span class="qr-text">视频既需空间特征又需时序建模：CNN 提帧特征，RNN 建模帧间依赖。</span></li><li class="qrow"><span class="qr-no">11 月 3 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">LSTM 门控缓解长序列 BPTT 的梯度消失/爆炸。</span></li><li class="qrow"><span class="qr-no">10 月 23 日 第 9 题</span><span class="qr-type">单选</span><span class="qr-text"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">h</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 由当前输入 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> 和上一时刻隐藏状态 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.9028em;vertical-align:-0.2083em;"></span><span class="mord"><span class="mord mathnormal">h</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span><span class="mbin mtight">−</span><span class="mord mtight">1</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2083em;"><span></span></span></span></span></span></span></span></span></span> 共同决定。</span></li><li class="qrow"><span class="qr-no">8 月 19 日 第 6 题</span><span class="qr-type">单选</span><span class="qr-text">长序列反传的典型问题是梯度消失/爆炸。</span></li><li class="qrow"><span class="qr-no">8 月 19 日 第 20 题</span><span class="qr-type">多选</span><span class="qr-text">合适初始化、梯度裁剪、LSTM/GRU 可缓解；换 ReLU 不是通用手段。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Arnn-lstm">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-12-09-q19,2026-11-11-q09,2026-11-06-q12,2026-11-03-q14,2026-10-23-q09,2026-08-19-q06,2026-08-19-q20" data-list="card:rnn-lstm"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="transformer-architecture.html"><small>网络结构 上一张</small>← Transformer 架构：编码器、解码器与 Pre-LN</a>
@@ -240,7 +240,11 @@ BPTT 沿时间展开，梯度要穿过每个时间步；Transformer 的注意力
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

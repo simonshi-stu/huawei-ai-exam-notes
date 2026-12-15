@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#06b6d4" href="../category/numerical.html">🔢 数值计算</a>
   <a class="count" href="#exam-qs">考过 <b>3</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="conjugate-gradient"></span>
   <a class="tag" href="../../search.html?q=%E5%85%B1%E8%BD%AD%E6%A2%AF%E5%BA%A6">共轭梯度</a><a class="tag" href="../../search.html?q=%E5%AF%B9%E7%A7%B0%E6%AD%A3%E5%AE%9A">对称正定</a><a class="tag" href="../../search.html?q=Krylov%E5%AD%90%E7%A9%BA%E9%97%B4">Krylov子空间</a><a class="tag" href="../../search.html?q=%E8%BF%AD%E4%BB%A3%E6%B3%95">迭代法</a><a class="tag" href="../../search.html?q=%E9%A2%84%E6%9D%A1%E4%BB%B6">预条件</a>
 </div>
 <div class="card-layout">
@@ -256,8 +256,8 @@ CG 与 Lanczos 过程等价：Lanczos 构造 Krylov 子空间的正交基，CG �
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">3 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">12 月 9 日 第 17 题</span><span class="qr-type">多选</span><span class="qr-text">GPU 上大规模线性求解器的精度与性能取舍都带条件：混合精度迭代精化、通信压缩与重叠、通信规避的 Krylov 方法可行，绝对化结论不成立。</span></li><li class="qrow"><span class="qr-no">9 月 9 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">直接法稳但内存/填充高；迭代法省内存但依赖预条件与收敛。</span></li><li class="qrow"><span class="qr-no">9 月 4 日 第 12 题</span><span class="qr-type">单选</span><span class="qr-text">精确算术下 CG 至多 n 步得到精确解。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Aconjugate-gradient">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-12-09-q17,2026-09-09-q14,2026-09-04-q12" data-list="card:conjugate-gradient"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="floating-point.html"><small>数值计算 上一张</small>← IEEE 浮点数：表示、精度与运算</a>
@@ -266,7 +266,11 @@ CG 与 Lanczos 过程等价：Lanczos 构造 Krylov 子空间的正交基，CG �
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

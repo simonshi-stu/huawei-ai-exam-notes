@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
   <a class="count" href="#exam-qs">考过 <b>6</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="rag"></span>
   <a class="tag" href="../../search.html?q=RAG">RAG</a><a class="tag" href="../../search.html?q=%E5%88%87%E5%88%86">切分</a><a class="tag" href="../../search.html?q=%E5%90%91%E9%87%8F%E6%A3%80%E7%B4%A2">向量检索</a><a class="tag" href="../../search.html?q=%E9%87%8D%E6%8E%92">重排</a><a class="tag" href="../../search.html?q=%E4%B8%8A%E4%B8%8B%E6%96%87">上下文</a><a class="tag" href="../../search.html?q=%E5%B9%BB%E8%A7%89">幻觉</a>
 </div>
 <div class="card-layout">
@@ -216,8 +216,8 @@
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">6 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 10 日 第 12 题</span><span class="qr-type">单选</span><span class="qr-text">切分把「主体」和「金额」拆到两个块，单块都缺关键上下文，检索无法同时命中。</span></li><li class="qrow"><span class="qr-no">10 月 21 日 第 5 题</span><span class="qr-type">单选</span><span class="qr-text">向量检索的产出是语义最接近的文档片段，供生成使用。</span></li><li class="qrow"><span class="qr-no">10 月 10 日 第 13 题</span><span class="qr-type">单选</span><span class="qr-text">Top8 里 5 条无关，先在检索后加重排序。</span></li><li class="qrow"><span class="qr-no">9 月 23 日 第 5 题</span><span class="qr-type">单选</span><span class="qr-text">RAG 的检索环节负责按问题从外部资料里找出相关片段。</span></li><li class="qrow"><span class="qr-no">9 月 17 日 第 5 题</span><span class="qr-type">单选</span><span class="qr-text">医疗检索要专用词表、按段落切分、领域微调 embedding。</span></li><li class="qrow"><span class="qr-no">9 月 4 日 第 15 题</span><span class="qr-type">单选</span><span class="qr-text"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2500</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.8</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2000</span></span></span></span> token，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">⌈</span><span class="mord">2000/512</span><span class="mclose">⌉</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">4</span></span></span></span>。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Arag">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-10-q12,2026-10-21-q05,2026-10-10-q13,2026-09-23-q05,2026-09-17-q05,2026-09-04-q15" data-list="card:rag"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="kv-cache.html"><small>大模型与工程 上一张</small>← KV Cache：原理、显存与优化</a>
@@ -226,7 +226,11 @@
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

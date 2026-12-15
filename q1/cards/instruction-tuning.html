@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
   <a class="count" href="#exam-qs">考过 <b>4</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="instruction-tuning"></span>
   <a class="tag" href="../../search.html?q=SFT">SFT</a><a class="tag" href="../../search.html?q=%E6%8C%87%E4%BB%A4%E5%BE%AE%E8%B0%83">指令微调</a><a class="tag" href="../../search.html?q=%E6%8D%9F%E5%A4%B1%E6%8E%A9%E7%A0%81">损失掩码</a><a class="tag" href="../../search.html?q=%E5%9B%A0%E6%9E%9C%E6%8E%A9%E7%A0%81">因果掩码</a><a class="tag" href="../../search.html?q=%E5%A4%9A%E8%BD%AE%E5%AF%B9%E8%AF%9D">多轮对话</a>
 </div>
 <div class="card-layout">
@@ -207,8 +207,8 @@ SFT 只教「像人一样回答」，但不区分好坏；RLHF/DPO 用偏好数�
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">4 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 25 日 第 7 题</span><span class="qr-type">单选</span><span class="qr-text">SFT 用因果掩码防止看未来，只在助手回复 R1、R2 上算损失，用户 token 标 -100。</span></li><li class="qrow"><span class="qr-no">10 月 20 日 第 8 题</span><span class="qr-type">单选</span><span class="qr-text">拒绝式开头是语料分布学来的，不是数值问题。</span></li><li class="qrow"><span class="qr-no">9 月 10 日 第 1 题</span><span class="qr-type">单选</span><span class="qr-text">GPT 类 decoder-only 模型下游适配用前缀+自回归生成微调。</span></li><li class="qrow"><span class="qr-no">9 月 4 日 第 7 题</span><span class="qr-type">单选</span><span class="qr-text">指令微调让模型理解并执行指令。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Ainstruction-tuning">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-25-q07,2026-10-20-q08,2026-09-10-q01,2026-09-04-q07" data-list="card:instruction-tuning"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="emergent-abilities.html"><small>大模型与工程 上一张</small>← 涌现能力（Emergent Abilities）</a>
@@ -217,7 +217,11 @@ SFT 只教「像人一样回答」，但不区分好坏；RLHF/DPO 用偏好数�
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

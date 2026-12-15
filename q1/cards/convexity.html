@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#f59e0b" href="../category/optimization.html">⛰️ 优化方法</a>
   <a class="count" href="#exam-qs">考过 <b>1</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="convexity"></span>
   <a class="tag" href="../../search.html?q=%E5%87%B8%E5%87%BD%E6%95%B0">凸函数</a><a class="tag" href="../../search.html?q=Hessian">Hessian</a><a class="tag" href="../../search.html?q=%E5%8D%8A%E6%AD%A3%E5%AE%9A">半正定</a><a class="tag" href="../../search.html?q=%E5%87%B8%E4%BC%98%E5%8C%96">凸优化</a><a class="tag" href="../../search.html?q=%E5%B1%80%E9%83%A8%E6%9C%80%E4%BC%98">局部最优</a>
 </div>
 <div class="card-layout">
@@ -209,8 +209,8 @@
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">1 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">9 月 23 日 第 4 题</span><span class="qr-type">单选</span><span class="qr-text">多元函数凸 ⇔ Hessian 半正定。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Aconvexity">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-09-23-q04" data-list="card:convexity"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="dynamic-programming.html"><small>优化方法 上一张</small>← 动态规划：最优子结构与状态复用</a>
@@ -219,7 +219,11 @@
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

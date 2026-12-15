@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
   <a class="count" href="#exam-qs">考过 <b>15</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="rlhf-policy-optimization"></span>
   <a class="tag" href="../../search.html?q=RLHF">RLHF</a><a class="tag" href="../../search.html?q=PPO">PPO</a><a class="tag" href="../../search.html?q=GRPO">GRPO</a><a class="tag" href="../../search.html?q=GSPO">GSPO</a><a class="tag" href="../../search.html?q=%E9%87%8D%E8%A6%81%E6%80%A7%E9%87%87%E6%A0%B7">重要性采样</a><a class="tag" href="../../search.html?q=%E5%A5%96%E5%8A%B1%E6%A8%A1%E5%9E%8B">奖励模型</a><a class="tag" href="../../search.html?q=KL%E6%83%A9%E7%BD%9A">KL惩罚</a>
 </div>
 <div class="card-layout">
@@ -233,8 +233,8 @@ token 级比率在长序列上连乘，方差随长度放大，且单个 token �
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">15 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 19 日 第 11 题</span><span class="qr-type">单选</span><span class="qr-text">奖励模型是把人类偏好变成可微连续奖励的代理，供 PPO 等策略优化使用。</span></li><li class="qrow"><span class="qr-no">11 月 10 日 第 13 题</span><span class="qr-type">单选</span><span class="qr-text">奖励模型用人类对同一 prompt 下候选回复的偏好排序训练。</span></li><li class="qrow"><span class="qr-no">11 月 3 日 第 3 题</span><span class="qr-type">单选</span><span class="qr-text">RM 把人类离散、不可导的偏好转成连续可微的奖励分数。</span></li><li class="qrow"><span class="qr-no">10 月 27 日 第 11 题</span><span class="qr-type">单选</span><span class="qr-text">奖励模型用人类对同一 prompt 下候选回复的偏好排序训练。</span></li><li class="qrow"><span class="qr-no">10 月 22 日 第 2 题</span><span class="qr-type">单选</span><span class="qr-text">奖励模型的训练数据是人对多个回答谁更好的比较结果。</span></li><li class="qrow"><span class="qr-no">10 月 20 日 第 10 题</span><span class="qr-type">单选</span><span class="qr-text">新领域答不对是能力/分布外问题，不是钻奖励空子。</span></li><li class="qrow"><span class="qr-no">10 月 9 日 第 3 题</span><span class="qr-type">单选</span><span class="qr-text">奖励模型把人类偏好变成连续可导奖励。</span></li><li class="qrow"><span class="qr-no">9 月 22 日 第 3 题</span><span class="qr-type">单选</span><span class="qr-text">奖励黑客是钻奖励模型空子；新领域答不出是能力不足，不是黑客。</span></li><li class="qrow"><span class="qr-no">9 月 17 日 第 7 题</span><span class="qr-type">单选</span><span class="qr-text">奖励模型把人类偏好映射为可微标量奖励。</span></li><li class="qrow"><span class="qr-no">9 月 16 日 第 11 题</span><span class="qr-type">单选</span><span class="qr-text">PPO 按奖励信号微调语言模型。</span></li><li class="qrow"><span class="qr-no">9 月 15 日 第 6 题</span><span class="qr-type">单选</span><span class="qr-text">RM 把人类偏好转成可微奖励。</span></li><li class="qrow"><span class="qr-no">9 月 10 日 第 6 题</span><span class="qr-type">单选</span><span class="qr-text">奖励模型拟合人类偏好比较/排序。</span></li><li class="qrow"><span class="qr-no">9 月 8 日 第 7 题</span><span class="qr-type">单选</span><span class="qr-text">新领域答不出是能力不足，不是奖励黑客。</span></li><li class="qrow"><span class="qr-no">9 月 4 日 第 6 题</span><span class="qr-type">单选</span><span class="qr-text">GRPO 用组内相对奖励估优势，不需要 critic。</span></li><li class="qrow"><span class="qr-no">8 月 5 日 第 15 题</span><span class="qr-type">单选</span><span class="qr-text">GSPO 用序列级重要性比率替代逐 token 比率，直接针对长序列中 token 级比率连乘导致的高方差。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Arlhf-policy-optimization">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-19-q11,2026-11-10-q13,2026-11-03-q03,2026-10-27-q11,2026-10-22-q02,2026-10-20-q10,2026-10-09-q03,2026-09-22-q03,2026-09-17-q07,2026-09-16-q11,2026-09-15-q06,2026-09-10-q06,2026-09-08-q07,2026-09-04-q06,2026-08-05-q15" data-list="card:rlhf-policy-optimization"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="tokenization.html"><small>大模型与工程 上一张</small>← 分词与子词算法：BPE、WordPiece、Unigram</a>
@@ -243,7 +243,11 @@ token 级比率在长序列上连乘，方差随长度放大，且单个 token �
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

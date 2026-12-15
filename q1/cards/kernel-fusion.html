@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
   <a class="count" href="#exam-qs">考过 <b>10</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="kernel-fusion"></span>
   <a class="tag" href="../../search.html?q=%E7%AE%97%E5%AD%90%E8%9E%8D%E5%90%88">算子融合</a><a class="tag" href="../../search.html?q=kernel">kernel</a><a class="tag" href="../../search.html?q=%E5%90%AF%E5%8A%A8%E5%BC%80%E9%94%80">启动开销</a><a class="tag" href="../../search.html?q=%E8%AE%BF%E5%AD%98">访存</a><a class="tag" href="../../search.html?q=QKV">QKV</a><a class="tag" href="../../search.html?q=%E6%8E%A8%E7%90%86%E4%BC%98%E5%8C%96">推理优化</a>
 </div>
 <div class="card-layout">
@@ -232,8 +232,8 @@ GPU kernel 启动有固定开销（几微秒），小算子执行时间可能只
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">10 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">12 月 9 日 第 8 题</span><span class="qr-type">单选</span><span class="qr-text">小算子耗时被启动开销主导：分开执行为 n(c+s)，融合后为 nc+s，代入算出节省比例。</span></li><li class="qrow"><span class="qr-no">12 月 9 日 第 15 题</span><span class="qr-type">单选</span><span class="qr-text">低精度部署时，算子融合让中间值在寄存器里以较高精度连续计算，少了几次写回显存时的舍入。</span></li><li class="qrow"><span class="qr-no">11 月 6 日 第 2 题</span><span class="qr-type">单选</span><span class="qr-text">Q/K/V 三个投影合并成一次大矩阵乘，减少 kernel 启动并提高带宽/算力利用率。</span></li><li class="qrow"><span class="qr-no">11 月 6 日 第 15 题</span><span class="qr-type">单选</span><span class="qr-text">batched matmul 要求形状对齐，动态请求长度需要大量 padding，融合困难且浪费算力。</span></li><li class="qrow"><span class="qr-no">10 月 21 日 第 4 题</span><span class="qr-type">单选</span><span class="qr-text"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">6</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">8</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">2</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">60</span></span></span></span>，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">8</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">6</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">20</span></span></span></span>，比值 3。</span></li><li class="qrow"><span class="qr-no">10 月 21 日 第 13 题</span><span class="qr-type">单选</span><span class="qr-text">融合 Conv/BN/ReLU 的核心是减少中间结果往返 HBM。</span></li><li class="qrow"><span class="qr-no">9 月 18 日 第 10 题</span><span class="qr-type">单选</span><span class="qr-text">未融合 24MB，融合 16MB，省 8MB。</span></li><li class="qrow"><span class="qr-no">9 月 11 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">融合减少 Kernel 启动次数与中间读写。</span></li><li class="qrow"><span class="qr-no">9 月 2 日 第 4 题</span><span class="qr-type">单选</span><span class="qr-text">融合避免残差写回 HBM，在片上直接归一化。</span></li><li class="qrow"><span class="qr-no">9 月 2 日 第 17 题</span><span class="qr-type">多选</span><span class="qr-text">布局错位与寄存器生命周期是难点；减少碎片是收益，同步不能全省。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Akernel-fusion">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-12-09-q08,2026-12-09-q15,2026-11-06-q02,2026-11-06-q15,2026-10-21-q04,2026-10-21-q13,2026-09-18-q10,2026-09-11-q14,2026-09-02-q04,2026-09-02-q17" data-list="card:kernel-fusion"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="quantization.html"><small>大模型与工程 上一张</small>← 模型量化：INT8、INT4 与 PTQ/QAT</a>
@@ -242,7 +242,11 @@ GPU kernel 启动有固定开销（几微秒），小算子执行时间可能只
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

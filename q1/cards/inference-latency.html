@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
   <a class="count" href="#exam-qs">考过 <b>2</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="inference-latency"></span>
   <a class="tag" href="../../search.html?q=%E6%8E%A8%E7%90%86%E5%BB%B6%E8%BF%9F">推理延迟</a><a class="tag" href="../../search.html?q=KV%20Cache">KV Cache</a><a class="tag" href="../../search.html?q=FlashAttention">FlashAttention</a><a class="tag" href="../../search.html?q=%E9%87%8F%E5%8C%96">量化</a><a class="tag" href="../../search.html?q=Continuous%20Batching">Continuous Batching</a>
 </div>
 <div class="card-layout">
@@ -223,8 +223,8 @@ KV 量化/GQA/MLA、PagedAttention、稀疏/滑动窗口、检索压缩、chunke
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">2 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">10 月 23 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">KV Cache、FlashAttention-2、INT8 Tensor Core 都能降单 token 延迟；加大 batch 主要提吞吐。</span></li><li class="qrow"><span class="qr-no">9 月 11 日 第 1 题</span><span class="qr-type">单选</span><span class="qr-text">memory-bound 卡在带宽，加算力/计算量换不来加速。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Ainference-latency">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-10-23-q16,2026-09-11-q01" data-list="card:inference-latency"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="checkpointing-offload.html"><small>大模型与工程 上一张</small>← 梯度检查点与 ZeRO-Offload</a>
@@ -233,7 +233,11 @@ KV 量化/GQA/MLA、PagedAttention、稀疏/滑动窗口、检索压缩、chunke
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

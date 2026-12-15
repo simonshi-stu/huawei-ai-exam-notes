@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#ec4899" href="../category/evaluation.html">📏 模型评估</a>
   <a class="count" href="#exam-qs">考过 <b>6</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="roc-auc"></span>
   <a class="tag" href="../../search.html?q=%E4%BA%8C%E5%88%86%E7%B1%BB">二分类</a><a class="tag" href="../../search.html?q=%E9%98%88%E5%80%BC">阈值</a><a class="tag" href="../../search.html?q=TPR">TPR</a><a class="tag" href="../../search.html?q=FPR">FPR</a><a class="tag" href="../../search.html?q=%E7%B1%BB%E5%88%AB%E4%B8%8D%E5%B9%B3%E8%A1%A1">类别不平衡</a><a class="tag" href="../../search.html?q=PR%E6%9B%B2%E7%BA%BF">PR曲线</a>
 </div>
 <div class="card-layout">
@@ -285,8 +285,8 @@
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">6 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">12 月 4 日 第 1 题</span><span class="qr-type">单选</span><span class="qr-text">ROC 横轴 FPR、纵轴 TPR，AUC 衡量排序能力且与阈值无关；本题机构答案 D 存在争议。</span></li><li class="qrow"><span class="qr-no">11 月 20 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">ROC 横轴 FPR、纵轴 TPR，越靠左上角越好。</span></li><li class="qrow"><span class="qr-no">11 月 6 日 第 17 题</span><span class="qr-type">多选</span><span class="qr-text">AUC 高不代表业务阈值下更好；少漏检时 B 的高召回可能更合适，要结合代价选型。</span></li><li class="qrow"><span class="qr-no">10 月 22 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">正负配对 4 对，正样本胜 3 对，AUC=0.75。</span></li><li class="qrow"><span class="qr-no">10 月 21 日 第 15 题</span><span class="qr-type">单选</span><span class="qr-text">ROC 横轴 FPR，纵轴 TPR。</span></li><li class="qrow"><span class="qr-no">10 月 14 日 第 13 题</span><span class="qr-type">单选</span><span class="qr-text">FPR=FP/(FP+TN)=20/50=40%。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Aroc-auc">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-12-04-q01,2026-11-20-q16,2026-11-06-q17,2026-10-22-q14,2026-10-21-q15,2026-10-14-q13" data-list="card:roc-auc"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="classification-metrics.html"><small>模型评估 上一张</small>← 分类指标：混淆矩阵、Precision、Recall 与 F1</a>
@@ -295,7 +295,11 @@
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

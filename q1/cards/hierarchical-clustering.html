@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#22c55e" href="../category/classic-ml.html">🌳 经典机器学习</a>
   <a class="count" href="#exam-qs">考过 <b>6</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="hierarchical-clustering"></span>
   <a class="tag" href="../../search.html?q=%E5%B1%82%E6%AC%A1%E8%81%9A%E7%B1%BB">层次聚类</a><a class="tag" href="../../search.html?q=%E5%87%9D%E8%81%9A">凝聚</a><a class="tag" href="../../search.html?q=linkage">linkage</a><a class="tag" href="../../search.html?q=%E6%A0%91%E7%8A%B6%E5%9B%BE">树状图</a><a class="tag" href="../../search.html?q=%E5%A2%9E%E9%87%8F%E8%81%9A%E7%B1%BB">增量聚类</a>
 </div>
 <div class="card-layout">
@@ -219,8 +219,8 @@ HAC 给层次结构、需要指定 linkage、对密度不均敏感；DBSCAN 基�
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">6 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 20 日 第 1 题</span><span class="qr-type">单选</span><span class="qr-text">流式 HAC 不能每条重跑全量；用 micro-batch 局部合并 + 周期性全量重聚类是工程折中。</span></li><li class="qrow"><span class="qr-no">9 月 11 日 第 6 题</span><span class="qr-type">单选</span><span class="qr-text">HAC 层次合并，K-Means 迭代更新中心。</span></li><li class="qrow"><span class="qr-no">9 月 4 日 第 17 题</span><span class="qr-type">多选</span><span class="qr-text">complete/single/Ward/median 都是常见 linkage。</span></li><li class="qrow"><span class="qr-no">9 月 2 日 第 12 题</span><span class="qr-type">单选</span><span class="qr-text">single-linkage 取两簇最近样本距离。</span></li><li class="qrow"><span class="qr-no">9 月 2 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">在线近似归组，离线 HAC 重整。</span></li><li class="qrow"><span class="qr-no">8 月 19 日 第 4 题</span><span class="qr-type">单选</span><span class="qr-text">用稀疏近邻图替代稠密距离矩阵降内存。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Ahierarchical-clustering">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-20-q01,2026-09-11-q06,2026-09-04-q17,2026-09-02-q12,2026-09-02-q14,2026-08-19-q04" data-list="card:hierarchical-clustering"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="logistic-regression.html"><small>经典机器学习 上一张</small>← 逻辑回归</a>
@@ -229,7 +229,11 @@ HAC 给层次结构、需要指定 linkage、对密度不均敏感；DBSCAN 基�
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

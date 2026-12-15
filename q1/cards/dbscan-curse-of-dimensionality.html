@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#22c55e" href="../category/classic-ml.html">🌳 经典机器学习</a>
   <a class="count" href="#exam-qs">考过 <b>1</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="dbscan-curse-of-dimensionality"></span>
   <a class="tag" href="../../search.html?q=DBSCAN">DBSCAN</a><a class="tag" href="../../search.html?q=%E5%AF%86%E5%BA%A6%E8%81%9A%E7%B1%BB">密度聚类</a><a class="tag" href="../../search.html?q=eps">eps</a><a class="tag" href="../../search.html?q=minPts">minPts</a><a class="tag" href="../../search.html?q=%E7%BB%B4%E5%BA%A6%E7%81%BE%E9%9A%BE">维度灾难</a><a class="tag" href="../../search.html?q=%E8%B7%9D%E7%A6%BB%E9%9B%86%E4%B8%AD">距离集中</a><a class="tag" href="../../search.html?q=%E9%AB%98%E7%BB%B4%E7%A8%80%E7%96%8F">高维稀疏</a>
 </div>
 <div class="card-layout">
@@ -330,8 +330,8 @@ M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">1 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">12 月 9 日 第 2 题</span><span class="qr-type">单选</span><span class="qr-text">维度升高后最近邻与最远邻的距离比趋近 1，DBSCAN 的 ε 邻域判不出疏密，这是它在高维失效的根源。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Adbscan-curse-of-dimensionality">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-12-09-q02" data-list="card:dbscan-curse-of-dimensionality"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="svm.html"><small>经典机器学习 上一张</small>← 支持向量机（SVM）与最大间隔</a>
@@ -340,7 +340,11 @@ M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

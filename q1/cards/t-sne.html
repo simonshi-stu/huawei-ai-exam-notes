@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#22c55e" href="../category/classic-ml.html">🌳 经典机器学习</a>
   <a class="count" href="#exam-qs">考过 <b>2</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="t-sne"></span>
   <a class="tag" href="../../search.html?q=t-SNE">t-SNE</a><a class="tag" href="../../search.html?q=%E9%99%8D%E7%BB%B4">降维</a><a class="tag" href="../../search.html?q=%E5%8F%AF%E8%A7%86%E5%8C%96">可视化</a><a class="tag" href="../../search.html?q=KL%E6%95%A3%E5%BA%A6">KL散度</a><a class="tag" href="../../search.html?q=%E5%9B%B0%E6%83%91%E5%BA%A6">困惑度</a><a class="tag" href="../../search.html?q=%E6%B5%81%E5%BD%A2">流形</a>
 </div>
 <div class="card-layout">
@@ -219,8 +219,8 @@ UMAP 更快、支持 transform 新样本、保留更多全局结构，适合大�
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">2 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 25 日 第 3 题</span><span class="qr-type">单选</span><span class="qr-text">t-SNE 是非线性降维，最典型用途是把高维数据降到 2/3 维做可视化探索。</span></li><li class="qrow"><span class="qr-no">10 月 21 日 第 9 题</span><span class="qr-type">单选</span><span class="qr-text">t-SNE 是非线性降维，主要保留局部邻域结构。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3At-sne">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-25-q03,2026-10-21-q09" data-list="card:t-sne"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="learning-paradigms.html"><small>经典机器学习 上一张</small>← 学习范式：监督、无监督、自监督与强化学习</a>
@@ -229,7 +229,11 @@ UMAP 更快、支持 transform 新样本、保留更多全局结构，适合大�
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

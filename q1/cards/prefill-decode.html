@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
   <a class="count" href="#exam-qs">考过 <b>9</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="prefill-decode"></span>
   <a class="tag" href="../../search.html?q=Prefill">Prefill</a><a class="tag" href="../../search.html?q=Decode">Decode</a><a class="tag" href="../../search.html?q=TTFT">TTFT</a><a class="tag" href="../../search.html?q=KV%20Cache">KV Cache</a><a class="tag" href="../../search.html?q=%E7%AE%97%E5%8A%9B%E5%8F%97%E9%99%90">算力受限</a><a class="tag" href="../../search.html?q=%E8%AE%BF%E5%AD%98%E5%8F%97%E9%99%90">访存受限</a>
 </div>
 <div class="card-layout">
@@ -207,8 +207,8 @@ prefill 的注意力部分 <span class="katex"><span class="katex-html" aria-hid
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">9 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 20 日 第 7 题</span><span class="qr-type">单选</span><span class="qr-text">prefill 一次处理整段 prompt，大矩阵乘并行度高、偏算力；decode 逐 token、反复读 KV，偏访存。</span></li><li class="qrow"><span class="qr-no">11 月 20 日 第 15 题</span><span class="qr-type">单选</span><span class="qr-text">TTFT 涨、输出速率不变、输入长度变 3 倍，瓶颈在 prefill；压缩/分块输入最对症。</span></li><li class="qrow"><span class="qr-no">11 月 11 日 第 12 题</span><span class="qr-type">单选</span><span class="qr-text">TTFT 已包含首 token，剩余 79 个 token：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">300</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">79</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">25</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2275</span></span></span></span>ms。</span></li><li class="qrow"><span class="qr-no">10 月 10 日 第 10 题</span><span class="qr-type">单选</span><span class="qr-text">Prefill 一次处理整段 prompt，算 KV 写入缓存。</span></li><li class="qrow"><span class="qr-no">9 月 18 日 第 13 题</span><span class="qr-type">单选</span><span class="qr-text">Prefill 大矩阵并行，偏 compute bound。</span></li><li class="qrow"><span class="qr-no">9 月 18 日 第 15 题</span><span class="qr-type">单选</span><span class="qr-text">推理与训练前向逻辑不同：无梯度、KV Cache、batch 等；B 错。</span></li><li class="qrow"><span class="qr-no">9 月 10 日 第 18 题</span><span class="qr-type">多选</span><span class="qr-text">Prefill 并行吃整段 prompt 并写 KV；Decode 逐 token 复用缓存。</span></li><li class="qrow"><span class="qr-no">9 月 4 日 第 11 题</span><span class="qr-type">单选</span><span class="qr-text">推理只做前向，不回传、不更新参数。</span></li><li class="qrow"><span class="qr-no">9 月 2 日 第 1 题</span><span class="qr-type">单选</span><span class="qr-text">Prefill 大矩阵并行偏算力，decode 逐 token 偏访存。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Aprefill-decode">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-20-q07,2026-11-20-q15,2026-11-11-q12,2026-10-10-q10,2026-09-18-q13,2026-09-18-q15,2026-09-10-q18,2026-09-04-q11,2026-09-02-q01" data-list="card:prefill-decode"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="tensor-parallel.html"><small>大模型与工程 上一张</small>← 张量并行（Tensor Parallel）</a>
@@ -217,7 +217,11 @@ prefill 的注意力部分 <span class="katex"><span class="katex-html" aria-hid
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

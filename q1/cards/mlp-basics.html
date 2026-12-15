@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#f43f5e" href="../category/dl-basics.html">🧠 深度学习基础</a>
   <a class="count" href="#exam-qs">考过 <b>3</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="mlp-basics"></span>
   <a class="tag" href="../../search.html?q=MLP">MLP</a><a class="tag" href="../../search.html?q=%E5%85%A8%E8%BF%9E%E6%8E%A5">全连接</a><a class="tag" href="../../search.html?q=%E5%81%8F%E7%BD%AE">偏置</a><a class="tag" href="../../search.html?q=%E9%80%9A%E7%94%A8%E9%80%BC%E8%BF%91">通用逼近</a><a class="tag" href="../../search.html?q=%E6%B7%B1%E5%BA%A6">深度</a><a class="tag" href="../../search.html?q=%E5%8F%82%E6%95%B0%E9%87%8F">参数量</a>
 </div>
 <div class="card-layout">
@@ -206,8 +206,8 @@ Transformer 每层的 FFN 就是「线性→激活→线性」的两层 MLP，�
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">3 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 11 日 第 19 题</span><span class="qr-type">多选</span><span class="qr-text">偏置是截距、可学习、可平移激活；去掉偏置后足够宽的 ReLU 网络仍可近似任意函数。</span></li><li class="qrow"><span class="qr-no">9 月 23 日 第 12 题</span><span class="qr-type">单选</span><span class="qr-text">全线性激活堆叠仍是线性变换。</span></li><li class="qrow"><span class="qr-no">9 月 11 日 第 12 题</span><span class="qr-type">单选</span><span class="qr-text">线性层复合仍是线性映射，等价单层线性回归。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Amlp-basics">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-11-q19,2026-09-23-q12,2026-09-11-q12" data-list="card:mlp-basics"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="layernorm.html"><small>深度学习基础 上一张</small>← LayerNorm 与 RMSNorm</a>
@@ -216,7 +216,11 @@ Transformer 每层的 FFN 就是「线性→激活→线性」的两层 MLP，�
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

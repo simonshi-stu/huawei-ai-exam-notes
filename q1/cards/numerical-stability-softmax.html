@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#06b6d4" href="../category/numerical.html">🔢 数值计算</a>
   <a class="count" href="#exam-qs">考过 <b>7</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="numerical-stability-softmax"></span>
   <a class="tag" href="../../search.html?q=softmax">softmax</a><a class="tag" href="../../search.html?q=%E6%BA%A2%E5%87%BA">溢出</a><a class="tag" href="../../search.html?q=%E4%B8%8A%E6%BA%A2%E4%B8%8B%E6%BA%A2">上溢下溢</a><a class="tag" href="../../search.html?q=logsumexp">logsumexp</a><a class="tag" href="../../search.html?q=%E6%95%B0%E5%80%BC%E7%A8%B3%E5%AE%9A">数值稳定</a>
 </div>
 <div class="card-layout">
@@ -229,8 +229,8 @@ M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">7 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 6 日 第 5 题</span><span class="qr-type">单选</span><span class="qr-text">softmax 稳定写法：先减本行最大值，再取指数。</span></li><li class="qrow"><span class="qr-no">10 月 27 日 第 1 题</span><span class="qr-type">单选</span><span class="qr-text">logsumexp 稳定写法：先减最大值，再取 log 并加回。</span></li><li class="qrow"><span class="qr-no">10 月 22 日 第 6 题</span><span class="qr-type">单选</span><span class="qr-text">logsumexp 稳定写法：减最大值再加回。</span></li><li class="qrow"><span class="qr-no">10 月 13 日 第 13 题</span><span class="qr-type">单选</span><span class="qr-text">温度升高，softmax 分布更接近均匀。</span></li><li class="qrow"><span class="qr-no">10 月 10 日 第 19 题</span><span class="qr-type">多选</span><span class="qr-text">减最大值是平移不变变换，前向/梯度都不变，只防溢出。</span></li><li class="qrow"><span class="qr-no">10 月 9 日 第 10 题</span><span class="qr-type">单选</span><span class="qr-text">logsumexp 减最大值再加回。</span></li><li class="qrow"><span class="qr-no">8 月 5 日 第 1 题</span><span class="qr-type">单选</span><span class="qr-text">softmax 的稳定写法是先减去该行最大值，数学上完全等价且避免 exp 溢出。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Anumerical-stability-softmax">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-06-q05,2026-10-27-q01,2026-10-22-q06,2026-10-13-q13,2026-10-10-q19,2026-10-09-q10,2026-08-05-q01" data-list="card:numerical-stability-softmax"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="jacobi-gauss-seidel.html"><small>数值计算 上一张</small>← Jacobi 与 Gauss-Seidel 迭代法</a>
@@ -239,7 +239,11 @@ M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

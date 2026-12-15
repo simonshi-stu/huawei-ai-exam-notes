@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
   <a class="count" href="#exam-qs">考过 <b>3</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="pipeline-parallel"></span>
   <a class="tag" href="../../search.html?q=%E6%B5%81%E6%B0%B4%E7%BA%BF%E5%B9%B6%E8%A1%8C">流水线并行</a><a class="tag" href="../../search.html?q=%E6%B0%94%E6%B3%A1">气泡</a><a class="tag" href="../../search.html?q=micro-batch">micro-batch</a><a class="tag" href="../../search.html?q=1F1B">1F1B</a><a class="tag" href="../../search.html?q=%E9%98%B6%E6%AE%B5%E5%88%92%E5%88%86">阶段划分</a>
 </div>
 <div class="card-layout">
@@ -223,8 +223,8 @@
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">3 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">12 月 9 日 第 6 题</span><span class="qr-type">单选</span><span class="qr-text">1F1B 让每个微批次前向后尽早做反向并释放激活，峰值激活显存从随微批次数增长变为随阶段数封顶。</span></li><li class="qrow"><span class="qr-no">11 月 10 日 第 6 题</span><span class="qr-type">单选</span><span class="qr-text">流水线并行中后级等前级输出的空转叫 pipeline bubble。</span></li><li class="qrow"><span class="qr-no">9 月 4 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">异步、细切分、拆分慢 stage/TP 都能缓解；插 no-op 只是空转。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Apipeline-parallel">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-12-09-q06,2026-11-10-q06,2026-09-04-q16" data-list="card:pipeline-parallel"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="training-stability.html"><small>大模型与工程 上一张</small>← 大模型训练稳定性与效率手段</a>
@@ -233,7 +233,11 @@
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

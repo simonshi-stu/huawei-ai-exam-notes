@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#6366f1" href="../category/architectures.html">🏗️ 网络结构</a>
   <a class="count" href="#exam-qs">考过 <b>6</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="multimodal-basics"></span>
   <a class="tag" href="../../search.html?q=%E5%A4%9A%E6%A8%A1%E6%80%81">多模态</a><a class="tag" href="../../search.html?q=VQA">VQA</a><a class="tag" href="../../search.html?q=CLIP">CLIP</a><a class="tag" href="../../search.html?q=%E8%B7%A8%E6%A8%A1%E6%80%81%E5%AF%B9%E9%BD%90">跨模态对齐</a><a class="tag" href="../../search.html?q=Connector">Connector</a><a class="tag" href="../../search.html?q=%E8%A7%86%E8%A7%89%E7%BC%96%E7%A0%81%E5%99%A8">视觉编码器</a>
 </div>
 <div class="card-layout">
@@ -214,8 +214,8 @@ ViT 输出的特征空间与 LLM 的词嵌入空间不同，直接拼接 LLM 无
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">6 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 19 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">常见 Connector 是线性投影、MLP、Q-Former；卷积池化是压缩手段，不算典型 Connector。</span></li><li class="qrow"><span class="qr-no">11 月 10 日 第 18 题</span><span class="qr-type">多选</span><span class="qr-text">图文匹配、交叉注意力、联合推理任务直接促进对齐；单纯加参数不直接促进。</span></li><li class="qrow"><span class="qr-no">10 月 22 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">交叉注意力、图文匹配预训练、联合推理任务直接促进对齐；单纯加参数不直接促进。</span></li><li class="qrow"><span class="qr-no">10 月 21 日 第 19 题</span><span class="qr-type">多选</span><span class="qr-text">分层/查询压缩/拼接各有取舍；交叉注意力反传仍能影响视觉表征，C 错。</span></li><li class="qrow"><span class="qr-no">9 月 17 日 第 18 题</span><span class="qr-type">多选</span><span class="qr-text">视觉 token 共用注意力、Q-Former 对齐、适配层可看作 PEFT；LLaVA 不会去掉视觉编码器。</span></li><li class="qrow"><span class="qr-no">8 月 5 日 第 2 题</span><span class="qr-type">单选</span><span class="qr-text">VQA 的输入是图像 + 文本问题，输出是文本答案，属于视觉-语言跨模态任务。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Amultimodal-basics">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-19-q16,2026-11-10-q18,2026-10-22-q16,2026-10-21-q19,2026-09-17-q18,2026-08-05-q02" data-list="card:multimodal-basics"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="rnn-lstm.html"><small>网络结构 上一张</small>← RNN 与 LSTM：序列建模与梯度问题</a>
@@ -224,7 +224,11 @@ ViT 输出的特征空间与 LLM 的词嵌入空间不同，直接拼接 LLM 无
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

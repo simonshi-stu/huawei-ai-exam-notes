@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#22c55e" href="../category/classic-ml.html">🌳 经典机器学习</a>
   <a class="count" href="#exam-qs">考过 <b>1</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="decision-tree"></span>
   <a class="tag" href="../../search.html?q=%E5%86%B3%E7%AD%96%E6%A0%91">决策树</a><a class="tag" href="../../search.html?q=%E4%BF%A1%E6%81%AF%E5%A2%9E%E7%9B%8A">信息增益</a><a class="tag" href="../../search.html?q=%E5%9F%BA%E5%B0%BC%E6%8C%87%E6%95%B0">基尼指数</a><a class="tag" href="../../search.html?q=%E5%89%AA%E6%9E%9D">剪枝</a><a class="tag" href="../../search.html?q=%E8%BF%87%E6%8B%9F%E5%90%88">过拟合</a>
 </div>
 <div class="card-layout">
@@ -217,8 +217,8 @@ RF 是 bagging：并行训练多棵深树，平均降方差；GBDT 是 boosting�
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">1 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 19 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">该叶节点流失率 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">36/90</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8056em;vertical-align:-0.0556em;"></span><span class="mord">40%</span></span></span></span>，不超过 40% 阈值，预测挽留。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Adecision-tree">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-19-q14" data-list="card:decision-tree"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="risk-minimization.html"><small>经典机器学习 上一张</small>← 经验风险、结构风险与正则化</a>
@@ -227,7 +227,11 @@ RF 是 bagging：并行训练多棵深树，平均降方差；GBDT 是 boosting�
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

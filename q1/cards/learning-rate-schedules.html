@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#f59e0b" href="../category/optimization.html">⛰️ 优化方法</a>
   <a class="count" href="#exam-qs">考过 <b>3</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="learning-rate-schedules"></span>
   <a class="tag" href="../../search.html?q=%E5%AD%A6%E4%B9%A0%E7%8E%87">学习率</a><a class="tag" href="../../search.html?q=warmup">warmup</a><a class="tag" href="../../search.html?q=%E4%BD%99%E5%BC%A6%E9%80%80%E7%81%AB">余弦退火</a><a class="tag" href="../../search.html?q=%E9%98%B6%E6%A2%AF%E8%A1%B0%E5%87%8F">阶梯衰减</a><a class="tag" href="../../search.html?q=%E7%BA%BF%E6%80%A7%E7%BC%A9%E6%94%BE">线性缩放</a>
 </div>
 <div class="card-layout">
@@ -218,8 +218,8 @@
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">3 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 20 日 第 19 题</span><span class="qr-type">多选</span><span class="qr-text">学习率过大会震荡/发散，过小收敛慢；初期大、后期小的衰减是常见做法，固定值不能适配所有阶段。</span></li><li class="qrow"><span class="qr-no">11 月 6 日 第 1 题</span><span class="qr-type">单选</span><span class="qr-text">后期震荡用学习率衰减（余弦/阶梯）减小步长，让更新更平缓。</span></li><li class="qrow"><span class="qr-no">10 月 13 日 第 8 题</span><span class="qr-type">单选</span><span class="qr-text">学习率过大导致更新过猛、损失震荡/发散。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Alearning-rate-schedules">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-20-q19,2026-11-06-q01,2026-10-13-q08" data-list="card:learning-rate-schedules"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="optimizers.html"><small>优化方法 上一张</small>← 优化器：SGD、Momentum、Adam 与 AdamW</a>
@@ -228,7 +228,11 @@
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
   <a class="count" href="#exam-qs">考过 <b>10</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="tensor-parallel"></span>
   <a class="tag" href="../../search.html?q=Megatron-LM">Megatron-LM</a><a class="tag" href="../../search.html?q=%E5%88%97%E5%B9%B6%E8%A1%8C">列并行</a><a class="tag" href="../../search.html?q=%E8%A1%8C%E5%B9%B6%E8%A1%8C">行并行</a><a class="tag" href="../../search.html?q=All-Reduce">All-Reduce</a><a class="tag" href="../../search.html?q=NVLink">NVLink</a><a class="tag" href="../../search.html?q=%E5%88%86%E5%B8%83%E5%BC%8F%E8%AE%AD%E7%BB%83">分布式训练</a>
 </div>
 <div class="card-layout">
@@ -265,8 +265,8 @@ TP 切的是模型计算图里的权重矩阵，每张卡算部分结果再合�
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">10 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">12 月 9 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">张量并行每层前后向都要集合通信且阻塞计算，只有机内高速互联扛得住；跨机通常改用流水线或数据并行。</span></li><li class="qrow"><span class="qr-no">12 月 4 日 第 11 题</span><span class="qr-type">单选</span><span class="qr-text">TP 每层都要 All-Reduce、通信频繁且延迟敏感，所以放在 NVLink 单机内；PP 只传边界激活，可跨机。</span></li><li class="qrow"><span class="qr-no">11 月 10 日 第 1 题</span><span class="qr-type">单选</span><span class="qr-text">Megatron 的 MLP 切法：第一层列切、第二层行切，中间不通信，末尾一次 All-Reduce。</span></li><li class="qrow"><span class="qr-no">11 月 3 日 第 2 题</span><span class="qr-type">单选</span><span class="qr-text">TP 通信频繁放机内 NVLink，PP/DP 通信少放跨节点 IB。</span></li><li class="qrow"><span class="qr-no">10 月 22 日 第 9 题</span><span class="qr-type">单选</span><span class="qr-text">TP 钉在机内 8 卡，PP/DP 跨节点。</span></li><li class="qrow"><span class="qr-no">10 月 14 日 第 1 题</span><span class="qr-type">单选</span><span class="qr-text">TP=2 时环形 All-Reduce 传 80MB，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">80/40</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2</span></span></span></span>ms。</span></li><li class="qrow"><span class="qr-no">10 月 9 日 第 9 题</span><span class="qr-type">单选</span><span class="qr-text">Megatron MLP 第一层列切、第二层行切。</span></li><li class="qrow"><span class="qr-no">9 月 23 日 第 13 题</span><span class="qr-type">单选</span><span class="qr-text">ColumnParallel 的输出分片正好是 RowParallel 的输入分片，两层之间不需要通信。</span></li><li class="qrow"><span class="qr-no">9 月 22 日 第 12 题</span><span class="qr-type">单选</span><span class="qr-text">第一层列切、第二层行切，减少通信。</span></li><li class="qrow"><span class="qr-no">9 月 2 日 第 13 题</span><span class="qr-type">单选</span><span class="qr-text">TP 的 All-Reduce 发生在每层前向/反向。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Atensor-parallel">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-12-09-q16,2026-12-04-q11,2026-11-10-q01,2026-11-03-q02,2026-10-22-q09,2026-10-14-q01,2026-10-09-q09,2026-09-23-q13,2026-09-22-q12,2026-09-02-q13" data-list="card:tensor-parallel"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="kernel-fusion.html"><small>大模型与工程 上一张</small>← 算子融合（Kernel Fusion）</a>
@@ -275,7 +275,11 @@ TP 切的是模型计算图里的权重矩阵，每张卡算部分结果再合�
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

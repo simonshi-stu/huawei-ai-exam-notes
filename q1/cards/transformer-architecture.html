@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#6366f1" href="../category/architectures.html">🏗️ 网络结构</a>
   <a class="count" href="#exam-qs">考过 <b>10</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="transformer-architecture"></span>
   <a class="tag" href="../../search.html?q=Transformer">Transformer</a><a class="tag" href="../../search.html?q=Encoder">Encoder</a><a class="tag" href="../../search.html?q=Decoder">Decoder</a><a class="tag" href="../../search.html?q=%E5%9B%A0%E6%9E%9C%E6%8E%A9%E7%A0%81">因果掩码</a><a class="tag" href="../../search.html?q=Pre-LN">Pre-LN</a><a class="tag" href="../../search.html?q=%E6%AE%8B%E5%B7%AE">残差</a>
 </div>
 <div class="card-layout">
@@ -219,8 +219,8 @@ BERT 只用编码器，双向，适合理解任务；GPT 只用解码器，因�
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">10 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 25 日 第 5 题</span><span class="qr-type">单选</span><span class="qr-text">Pre-LN 把归一化放进残差分支，主路保持恒等，梯度可直接回传，深层更稳。</span></li><li class="qrow"><span class="qr-no">11 月 25 日 第 9 题</span><span class="qr-type">单选</span><span class="qr-text">编码器自注意力无掩码、双向；解码器自注意力带因果掩码、只能看左边。</span></li><li class="qrow"><span class="qr-no">11 月 11 日 第 3 题</span><span class="qr-type">单选</span><span class="qr-text">Transformer 去掉时间步递推，各位置可并行计算，充分利用 GPU。</span></li><li class="qrow"><span class="qr-no">10 月 27 日 第 9 题</span><span class="qr-type">单选</span><span class="qr-text">GPT decoder-only、BERT encoder-only、T5 encoder-decoder。</span></li><li class="qrow"><span class="qr-no">10 月 21 日 第 20 题</span><span class="qr-type">多选</span><span class="qr-text">嵌入查表、自注意力建模依赖、SwiGLU 提供非线性、RMSNorm 省均值；FFN 不是只提局部特征。</span></li><li class="qrow"><span class="qr-no">9 月 18 日 第 20 题</span><span class="qr-type">多选</span><span class="qr-text">BERT 双向、GPT 自回归、T5 encoder-decoder；不是所有模型共用 MLM。</span></li><li class="qrow"><span class="qr-no">9 月 16 日 第 15 题</span><span class="qr-type">单选</span><span class="qr-text">Pre-Norm 让恒等路径更清晰，深层更稳。</span></li><li class="qrow"><span class="qr-no">9 月 9 日 第 19 题</span><span class="qr-type">多选</span><span class="qr-text">Encoder 输出作 cross-attention 的 K/V；KV Cache 服务解码；位置编码两者都需要。</span></li><li class="qrow"><span class="qr-no">8 月 19 日 第 7 题</span><span class="qr-type">单选</span><span class="qr-text">decoder-only 没有编码器，因此没有交叉注意力。</span></li><li class="qrow"><span class="qr-no">8 月 19 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">GPT 用自回归下一词预测预训练。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Atransformer-architecture">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-25-q05,2026-11-25-q09,2026-11-11-q03,2026-10-27-q09,2026-10-21-q20,2026-09-18-q20,2026-09-16-q15,2026-09-09-q19,2026-08-19-q07,2026-08-19-q14" data-list="card:transformer-architecture"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="attention-mechanism.html"><small>网络结构 上一张</small>← 自注意力与缩放点积注意力</a>
@@ -229,7 +229,11 @@ BERT 只用编码器，双向，适合理解任务；GPT 只用解码器，因�
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

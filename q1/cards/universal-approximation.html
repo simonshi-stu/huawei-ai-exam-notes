@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#f43f5e" href="../category/dl-basics.html">🧠 深度学习基础</a>
   <a class="count" href="#exam-qs">考过 <b>1</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="universal-approximation"></span>
   <a class="tag" href="../../search.html?q=%E9%80%9A%E7%94%A8%E8%BF%91%E4%BC%BC">通用近似</a><a class="tag" href="../../search.html?q=%E5%8D%95%E9%9A%90%E5%B1%82%E7%BD%91%E7%BB%9C">单隐层网络</a><a class="tag" href="../../search.html?q=%E9%9D%9E%E7%BA%BF%E6%80%A7%E6%BF%80%E6%B4%BB">非线性激活</a><a class="tag" href="../../search.html?q=%E5%AE%BD%E5%BA%A6">宽度</a><a class="tag" href="../../search.html?q=%E6%B7%B1%E5%BA%A6">深度</a><a class="tag" href="../../search.html?q=%E9%80%BC%E8%BF%91%E8%83%BD%E5%8A%9B">逼近能力</a>
 </div>
 <div class="card-layout">
@@ -214,8 +214,8 @@ c-10,0,-16.667,5,-20,15z M188 15 H145 v585 v1800 v585 h43z"/></svg></span></span
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">1 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">9 月 2 日 第 9 题</span><span class="qr-type">单选</span><span class="qr-text">非线性激活 + 足够宽的单隐层可逼近任意连续函数。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Auniversal-approximation">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-09-02-q09" data-list="card:universal-approximation"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="gradient-flow.html"><small>深度学习基础 上一张</small>← 梯度消失与梯度爆炸</a>
@@ -224,7 +224,11 @@ c-10,0,-16.667,5,-20,15z M188 15 H145 v585 v1800 v585 h43z"/></svg></span></span
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

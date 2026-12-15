@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#8b5cf6" href="../category/probability.html">🎲 概率统计</a>
   <a class="count" href="#exam-qs">考过 <b>9</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="descriptive-statistics"></span>
   <a class="tag" href="../../search.html?q=%E5%9D%87%E5%80%BC">均值</a><a class="tag" href="../../search.html?q=%E4%B8%AD%E4%BD%8D%E6%95%B0">中位数</a><a class="tag" href="../../search.html?q=%E6%96%B9%E5%B7%AE">方差</a><a class="tag" href="../../search.html?q=%E6%A0%87%E5%87%86%E5%B7%AE">标准差</a><a class="tag" href="../../search.html?q=%E5%9B%9B%E5%88%86%E4%BD%8D%E8%B7%9D">四分位距</a><a class="tag" href="../../search.html?q=%E7%AE%B1%E7%BA%BF%E5%9B%BE">箱线图</a>
 </div>
 <div class="card-layout">
@@ -236,8 +236,8 @@ RMSE 开根后与目标同量纲，解释直观（「平均误差多少个单位
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">9 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 6 日 第 19 题</span><span class="qr-type">多选</span><span class="qr-text">IQR 和 MAD 都基于分位数/中位数，对极端值稳健；标准差和极差敏感。</span></li><li class="qrow"><span class="qr-no">10 月 14 日 第 2 题</span><span class="qr-type">单选</span><span class="qr-text">有极端尖峰时用中位数，稳健反映中心。</span></li><li class="qrow"><span class="qr-no">10 月 14 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">离散程度用极差、标准差、方差；平均数是中心。</span></li><li class="qrow"><span class="qr-no">10 月 10 日 第 12 题</span><span class="qr-type">单选</span><span class="qr-text">P 长度均值 15.2，Q 耗时极差 10.1−8.6=1.5。</span></li><li class="qrow"><span class="qr-no">9 月 23 日 第 3 题</span><span class="qr-type">单选</span><span class="qr-text">均值 29，样本方差 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">5.6/4</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1.4</span></span></span></span>，标准差 1.18。</span></li><li class="qrow"><span class="qr-no">9 月 9 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">丙箱体最短、甲 IQR=8、乙 52 为异常值、丙中位数最小。</span></li><li class="qrow"><span class="qr-no">9 月 8 日 第 18 题</span><span class="qr-type">多选</span><span class="qr-text">众数 3、总体方差 11/3、均值 5；极差是 5 不是 4。</span></li><li class="qrow"><span class="qr-no">9 月 4 日 第 5 题</span><span class="qr-type">单选</span><span class="qr-text">中位数是中心位置，不是离散程度。</span></li><li class="qrow"><span class="qr-no">8 月 5 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">均值是描述数据中心位置的统计量；标准差、方差、偏度描述离散或形状。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Adescriptive-statistics">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-06-q19,2026-10-14-q02,2026-10-14-q16,2026-10-10-q12,2026-09-23-q03,2026-09-09-q16,2026-09-08-q18,2026-09-04-q05,2026-08-05-q14" data-list="card:descriptive-statistics"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="correlation-coefficient.html"><small>概率统计 上一张</small>← 皮尔逊相关系数</a>
@@ -246,7 +246,11 @@ RMSE 开根后与目标同量纲，解释直观（「平均误差多少个单位
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

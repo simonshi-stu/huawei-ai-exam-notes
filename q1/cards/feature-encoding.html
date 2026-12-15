@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#22c55e" href="../category/classic-ml.html">🌳 经典机器学习</a>
   <a class="count" href="#exam-qs">考过 <b>2</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="feature-encoding"></span>
   <a class="tag" href="../../search.html?q=One-Hot">One-Hot</a><a class="tag" href="../../search.html?q=%E6%A0%87%E7%AD%BE%E7%BC%96%E7%A0%81">标签编码</a><a class="tag" href="../../search.html?q=%E5%B5%8C%E5%85%A5">嵌入</a><a class="tag" href="../../search.html?q=%E7%9B%AE%E6%A0%87%E7%BC%96%E7%A0%81">目标编码</a><a class="tag" href="../../search.html?q=%E5%93%88%E5%B8%8C%E7%BC%96%E7%A0%81">哈希编码</a><a class="tag" href="../../search.html?q=%E9%AB%98%E5%9F%BA%E6%95%B0">高基数</a>
 </div>
 <div class="card-layout">
@@ -234,8 +234,8 @@ One-Hot 维度等于类别数，百万级类别无法承受；嵌入把每个类
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">2 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 11 日 第 17 题</span><span class="qr-type">多选</span><span class="qr-text">类别特征可用标签编码、One-Hot、稀疏向量、低维嵌入；各有权衡。</span></li><li class="qrow"><span class="qr-no">9 月 11 日 第 10 题</span><span class="qr-type">单选</span><span class="qr-text">类别 Embedding 的输出维通常远小于类别数。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Afeature-encoding">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-11-q17,2026-09-11-q10" data-list="card:feature-encoding"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="feature-scaling.html"><small>经典机器学习 上一张</small>← 特征缩放：标准化与归一化</a>
@@ -244,7 +244,11 @@ One-Hot 维度等于类别数，百万级类别无法承受；嵌入把每个类
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

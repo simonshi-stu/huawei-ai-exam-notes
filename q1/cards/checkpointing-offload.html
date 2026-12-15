@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
   <a class="count" href="#exam-qs">考过 <b>2</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="checkpointing-offload"></span>
   <a class="tag" href="../../search.html?q=Checkpointing">Checkpointing</a><a class="tag" href="../../search.html?q=ZeRO-Offload">ZeRO-Offload</a><a class="tag" href="../../search.html?q=%E6%BF%80%E6%B4%BB%E6%98%BE%E5%AD%98">激活显存</a><a class="tag" href="../../search.html?q=CPU%E5%8D%B8%E8%BD%BD">CPU卸载</a><a class="tag" href="../../search.html?q=%E9%87%8D%E7%AE%97">重算</a>
 </div>
 <div class="card-layout">
@@ -226,8 +226,8 @@ PCIe 4.0/5.0 + 大内存的机器；NVMe offload 更慢但容量大。若 PCIe �
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">2 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">10 月 27 日 第 19 题</span><span class="qr-type">多选</span><span class="qr-text">Checkpointing 重算前向省激活，ZeRO-Offload 把状态搬到 CPU/NVMe；二者可叠加，但不影响纯推理。</span></li><li class="qrow"><span class="qr-no">9 月 22 日 第 18 题</span><span class="qr-type">多选</span><span class="qr-text">Checkpointing 重算省激活，Offload 搬状态到 CPU/NVMe；二者可叠加，不影响纯推理。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Acheckpointing-offload">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-10-27-q19,2026-09-22-q18" data-list="card:checkpointing-offload"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="moe.html"><small>大模型与工程 上一张</small>← 混合专家模型（MoE）与专家并行</a>
@@ -236,6 +236,11 @@ PCIe 4.0/5.0 + 大内存的机器；NVMe offload 更慢但容量大。若 PCIe �
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 <script src="../../assets/mermaid.min.js"></script>
 <script src="../../assets/mermaid-init.js"></script>
 

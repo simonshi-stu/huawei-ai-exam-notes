@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#f43f5e" href="../category/dl-basics.html">🧠 深度学习基础</a>
   <a class="count" href="#exam-qs">考过 <b>8</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="mixed-precision-training"></span>
   <a class="tag" href="../../search.html?q=FP16">FP16</a><a class="tag" href="../../search.html?q=BF16">BF16</a><a class="tag" href="../../search.html?q=%E6%B7%B7%E5%90%88%E7%B2%BE%E5%BA%A6">混合精度</a><a class="tag" href="../../search.html?q=Loss%20Scaling">Loss Scaling</a><a class="tag" href="../../search.html?q=%E6%95%B0%E5%80%BC%E4%B8%8B%E6%BA%A2">数值下溢</a><a class="tag" href="../../search.html?q=%E4%B8%BB%E6%9D%83%E9%87%8D">主权重</a>
 </div>
 <div class="card-layout">
@@ -235,8 +235,8 @@ BF16 的指数位与 FP32 相同（8 位），动态范围约 <span class="katex
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">8 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">12 月 4 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">FP16 动态范围窄，小梯度容易下溢为 0，混合精度必须用损失缩放把梯度整体放大后再反缩。</span></li><li class="qrow"><span class="qr-no">11 月 25 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">AMP 下梯度被 loss scaling 放大，裁剪前必须先 unscale_，否则按放大后的范数裁剪，阈值失真。</span></li><li class="qrow"><span class="qr-no">10 月 22 日 第 17 题</span><span class="qr-type">多选</span><span class="qr-text">FP16 下 exp 易溢出，减最大值可稳定；LayerNorm 仍需 FP32 保护；BN 的 running stats 用 FP32 更稳。</span></li><li class="qrow"><span class="qr-no">10 月 14 日 第 4 题</span><span class="qr-type">单选</span><span class="qr-text">FP32 替代 FP64 降显存、提速度，精度略降。</span></li><li class="qrow"><span class="qr-no">9 月 16 日 第 18 题</span><span class="qr-type">多选</span><span class="qr-text">AMP 代码缺梯度裁剪/unscale/update；zero_grad 顺序不一定是错。</span></li><li class="qrow"><span class="qr-no">9 月 15 日 第 12 题</span><span class="qr-type">单选</span><span class="qr-text">FP16 减半显存并利用 Tensor Core 加速矩阵运算。</span></li><li class="qrow"><span class="qr-no">9 月 10 日 第 2 题</span><span class="qr-type">单选</span><span class="qr-text">loss scaling 防止低精度梯度下溢为零。</span></li><li class="qrow"><span class="qr-no">9 月 10 日 第 20 题</span><span class="qr-type">多选</span><span class="qr-text">FP16 的 exp 易溢出，max-shift 可避免；BN 统计量用 FP32；LN 并非无风险。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Amixed-precision-training">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-12-04-q14,2026-11-25-q14,2026-10-22-q17,2026-10-14-q04,2026-09-16-q18,2026-09-15-q12,2026-09-10-q02,2026-09-10-q20" data-list="card:mixed-precision-training"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="activation-functions.html"><small>深度学习基础 上一张</small>← 激活函数：Sigmoid、Tanh、ReLU 与平滑变体</a>
@@ -245,7 +245,11 @@ BF16 的指数位与 FP32 相同（8 位），动态范围约 <span class="katex
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

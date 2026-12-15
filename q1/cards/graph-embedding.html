@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#22c55e" href="../category/classic-ml.html">🌳 经典机器学习</a>
   <a class="count" href="#exam-qs">考过 <b>1</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="graph-embedding"></span>
   <a class="tag" href="../../search.html?q=%E5%9B%BE%E5%B5%8C%E5%85%A5">图嵌入</a><a class="tag" href="../../search.html?q=Node2Vec">Node2Vec</a><a class="tag" href="../../search.html?q=%E9%9A%8F%E6%9C%BA%E6%B8%B8%E8%B5%B0">随机游走</a><a class="tag" href="../../search.html?q=Skip-gram">Skip-gram</a><a class="tag" href="../../search.html?q=%E7%BB%93%E6%9E%84%E4%BF%9D%E7%95%99">结构保留</a>
 </div>
 <div class="card-layout">
@@ -212,8 +212,8 @@ Skip-gram 的分母要对所有节点求和，代价高；负采样用少量负�
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">1 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">10 月 23 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">Node2Vec 学习节点的低维嵌入，让邻域相近的节点在向量空间里也相近。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Agraph-embedding">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-10-23-q14" data-list="card:graph-embedding"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="ridge-regression.html"><small>经典机器学习 上一张</small>← 岭回归与 L2 正则化</a>
@@ -222,6 +222,11 @@ Skip-gram 的分母要对所有节点求和，代价高；负采样用少量负�
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 <script src="../../assets/mermaid.min.js"></script>
 <script src="../../assets/mermaid-init.js"></script>
 

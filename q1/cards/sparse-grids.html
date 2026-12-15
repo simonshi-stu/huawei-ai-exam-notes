@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,13 +27,13 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#06b6d4" href="../category/numerical.html">🔢 数值计算</a>
   <a class="count" href="#exam-qs">考过 <b>4</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="sparse-grids"></span>
   <a class="tag" href="../../search.html?q=%E7%A8%80%E7%96%8F%E7%BD%91%E6%A0%BC">稀疏网格</a><a class="tag" href="../../search.html?q=%E7%BB%B4%E6%95%B0%E7%81%BE%E9%9A%BE">维数灾难</a><a class="tag" href="../../search.html?q=Smolyak">Smolyak</a><a class="tag" href="../../search.html?q=%E9%AB%98%E7%BB%B4%E9%80%BC%E8%BF%91">高维逼近</a><a class="tag" href="../../search.html?q=%E5%BC%A0%E9%87%8F%E7%A7%AF">张量积</a>
 </div>
 <div class="card-layout">
   <aside class="toc"><details open><summary>目录</summary><ol><li><a href="#s1">一句话结论</a></li><li><a href="#s2">图像化理解</a></li><li><a href="#s3">它解决什么问题、用在哪类问题上</a></li><li><a href="#s4">为什么要用它</a></li><li><a href="#s5">核心公式与计算</a></li><li><a href="#s6">关键性质</a></li><li><a href="#s7">常见错误说法</a></li><li><a href="#s8">常见考法与变式</a></li><li><a href="#s9">延伸问题</a></li><li><a href="#s10">自测</a></li><li><a href="#exam-qs">考过这张卡的题</a></li></ol></details></aside>
   <article class="md"><h2 id="s1">1. 一句话结论</h2>
-<p>全张量积网格的节点数随维度指数增长（<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8491em;"></span><span class="mord"><span class="mord mathnormal">n</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">d</span></span></span></span></span></span></span></span></span></span></span>），高维直接爆炸。稀疏网格（Smolyak 构造）只保留「总层级不超过某阈值」的低维张量积组合，节点数从指数增长降到多项式增长，在函数足够光滑时仍能保持较好的逼近精度。它缓解而非彻底消除维数灾难，且依赖光滑性假设。</p>
+<p>全张量积网格的节点数随维度指数增长（<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8491em;"></span><span class="mord"><span class="mord mathnormal">n</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">d</span></span></span></span></span></span></span></span></span></span></span>），高维直接爆炸。稀疏网格（Smolyak 构造）只保留「总层级不超过某阈值」的低维张量积组合，节点数从指数增长降到多项式增长，在函数足够光滑时仍能保持较好的逼近精度。它只能缓解维数灾难，不能彻底消除，而且依赖光滑性假设。</p>
 <h2 id="s2">2. 图像化理解</h2>
 <p><img src="assets/sparse-grids/fig1-nodes.svg" alt="全网格与稀疏网格的节点数" loading="lazy"></p>
 <p>读图要点：</p>
@@ -212,8 +212,8 @@
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">4 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 10 日 第 4 题</span><span class="qr-type">单选</span><span class="qr-text">稀疏网格只取部分低维张量积子空间的组合，节点远少于全网格，逼近精度仍可接受。</span></li><li class="qrow"><span class="qr-no">11 月 3 日 第 1 题</span><span class="qr-type">单选</span><span class="qr-text">稀疏网格用 Smolyak 组合替代完整张量积，节点数增长慢得多，精度损失却很小。</span></li><li class="qrow"><span class="qr-no">10 月 27 日 第 2 题</span><span class="qr-type">单选</span><span class="qr-text">稀疏网格只组合若干低维张量积子空间，节点数大减而精度损失不大。</span></li><li class="qrow"><span class="qr-no">9 月 18 日 第 6 题</span><span class="qr-type">单选</span><span class="qr-text">稀疏网格组合低维张量积，节点更少。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Asparse-grids">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-10-q04,2026-11-03-q01,2026-10-27-q02,2026-09-18-q06" data-list="card:sparse-grids"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="newton-method.html"><small>数值计算 上一张</small>← 牛顿迭代法</a>
@@ -222,7 +222,11 @@
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

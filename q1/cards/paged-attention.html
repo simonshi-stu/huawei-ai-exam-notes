@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
   <a class="count" href="#exam-qs">考过 <b>7</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="paged-attention"></span>
   <a class="tag" href="../../search.html?q=KV%20Cache">KV Cache</a><a class="tag" href="../../search.html?q=%E6%98%BE%E5%AD%98%E7%A2%8E%E7%89%87">显存碎片</a><a class="tag" href="../../search.html?q=%E5%88%86%E9%A1%B5">分页</a><a class="tag" href="../../search.html?q=vLLM">vLLM</a><a class="tag" href="../../search.html?q=%E6%8E%A8%E7%90%86%E5%90%9E%E5%90%90">推理吞吐</a>
 </div>
 <div class="card-layout">
@@ -218,8 +218,8 @@
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">7 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">12 月 4 日 第 4 题</span><span class="qr-type">单选</span><span class="qr-text">PagedAttention 用分页管理 KV Cache，把逻辑块映射到不连续物理块，直接对治显存碎片。</span></li><li class="qrow"><span class="qr-no">10 月 21 日 第 10 题</span><span class="qr-type">单选</span><span class="qr-text">PagedAttention 把 KV Cache 切成固定页，用页表拼成逻辑连续。</span></li><li class="qrow"><span class="qr-no">9 月 22 日 第 1 题</span><span class="qr-type">单选</span><span class="qr-text">PagedAttention 把 KV Cache 切成固定页，按页管理减少碎片。</span></li><li class="qrow"><span class="qr-no">9 月 17 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">分页式固定块管理能避免频繁小块分配带来的碎片和额外开销。</span></li><li class="qrow"><span class="qr-no">9 月 8 日 第 3 题</span><span class="qr-type">单选</span><span class="qr-text">分页只减少碎片，不能突破 KV 随序列长度增长。</span></li><li class="qrow"><span class="qr-no">8 月 19 日 第 9 题</span><span class="qr-type">单选</span><span class="qr-text">一页需 8KB 连续空间；只有 9KB 可用，6KB/2KB 不相邻无法合并。</span></li><li class="qrow"><span class="qr-no">8 月 19 日 第 17 题</span><span class="qr-type">多选</span><span class="qr-text">分页管理支持前缀共享、按需分配、消除最大长度预留碎片；不减权重。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Apaged-attention">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-12-04-q04,2026-10-21-q10,2026-09-22-q01,2026-09-17-q14,2026-09-08-q03,2026-08-19-q09,2026-08-19-q17" data-list="card:paged-attention"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="gpu-memory.html"><small>大模型与工程 上一张</small>← GPU 存储层次与访存</a>
@@ -228,7 +228,11 @@
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

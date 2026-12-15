@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
   <a class="count" href="#exam-qs">考过 <b>4</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="lora"></span>
   <a class="tag" href="../../search.html?q=LoRA">LoRA</a><a class="tag" href="../../search.html?q=PEFT">PEFT</a><a class="tag" href="../../search.html?q=%E4%BD%8E%E7%A7%A9%E5%88%86%E8%A7%A3">低秩分解</a><a class="tag" href="../../search.html?q=%E5%BE%AE%E8%B0%83">微调</a><a class="tag" href="../../search.html?q=%E5%8F%82%E6%95%B0%E9%AB%98%E6%95%88">参数高效</a>
 </div>
 <div class="card-layout">
@@ -217,8 +217,8 @@ Adapter 在层间插入小瓶颈网络，串行增加计算，推理会变慢；
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">4 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 20 日 第 17 题</span><span class="qr-type">多选</span><span class="qr-text">LoRA 只训练低秩旁路、参数量少；全参微调要存全量梯度与优化器状态，显存更大。</span></li><li class="qrow"><span class="qr-no">10 月 9 日 第 12 题</span><span class="qr-type">单选</span><span class="qr-text">LoRA 只训练低秩增量，减少可训练参数。</span></li><li class="qrow"><span class="qr-no">9 月 17 日 第 9 题</span><span class="qr-type">单选</span><span class="qr-text">推理前把 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord">Δ</span><span class="mord mathnormal" style="margin-right:0.1389em;">W</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0502em;">B</span><span class="mord mathnormal">A</span></span></span></span> 合并进原权重，旁路消失。</span></li><li class="qrow"><span class="qr-no">9 月 15 日 第 15 题</span><span class="qr-type">单选</span><span class="qr-text">LoRA 用低秩旁路减少微调可训练参数。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Alora">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-20-q17,2026-10-09-q12,2026-09-17-q09,2026-09-15-q15" data-list="card:lora"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="instruction-tuning.html"><small>大模型与工程 上一张</small>← 指令微调（SFT）与损失掩码</a>
@@ -227,7 +227,11 @@ Adapter 在层间插入小瓶颈网络，串行增加计算，推理会变慢；
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

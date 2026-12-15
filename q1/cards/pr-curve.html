@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#ec4899" href="../category/evaluation.html">📏 模型评估</a>
   <a class="count" href="#exam-qs">考过 <b>1</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="pr-curve"></span>
   <a class="tag" href="../../search.html?q=PR%E6%9B%B2%E7%BA%BF">PR曲线</a><a class="tag" href="../../search.html?q=Precision">Precision</a><a class="tag" href="../../search.html?q=Recall">Recall</a><a class="tag" href="../../search.html?q=AP">AP</a><a class="tag" href="../../search.html?q=%E7%B1%BB%E5%88%AB%E4%B8%8D%E5%B9%B3%E8%A1%A1">类别不平衡</a><a class="tag" href="../../search.html?q=AUC">AUC</a>
 </div>
 <div class="card-layout">
@@ -205,8 +205,8 @@ ROC 对类别比例不敏感，跨数据集比较更稳；PR 对先验敏感，�
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">1 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">10 月 28 日 第 18 题</span><span class="qr-type">多选</span><span class="qr-text">正类极少时 Precision 易低、Accuracy 虚高；严阈值提精度降召回；PR-AUC 更敏感。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Apr-curve">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-10-28-q18" data-list="card:pr-curve"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="r-squared.html"><small>模型评估 上一张</small>← 决定系数 R²</a>
@@ -215,7 +215,11 @@ ROC 对类别比例不敏感，跨数据集比较更稳；PR 对先验敏感，�
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

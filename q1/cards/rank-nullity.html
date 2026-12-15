@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#3b82f6" href="../category/linear-algebra.html">🧮 线性代数</a>
   <a class="count" href="#exam-qs">考过 <b>5</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="rank-nullity"></span>
   <a class="tag" href="../../search.html?q=%E7%A7%A9">秩</a><a class="tag" href="../../search.html?q=%E9%9B%B6%E7%A9%BA%E9%97%B4">零空间</a><a class="tag" href="../../search.html?q=%E7%A7%A9-%E9%9B%B6%E7%A9%BA%E9%97%B4%E5%AE%9A%E7%90%86">秩-零空间定理</a><a class="tag" href="../../search.html?q=%E7%BA%BF%E6%80%A7%E6%96%B9%E7%A8%8B%E7%BB%84">线性方程组</a><a class="tag" href="../../search.html?q=%E5%9B%9B%E4%B8%AA%E5%AD%90%E7%A9%BA%E9%97%B4">四个子空间</a>
 </div>
 <div class="card-layout">
@@ -217,8 +217,8 @@
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">5 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 25 日 第 1 题</span><span class="qr-type">单选</span><span class="qr-text">α2=2α1、α4=α1+α3，只有 α1、α3 两个独立向量，秩为 2。</span></li><li class="qrow"><span class="qr-no">11 月 25 日 第 15 题</span><span class="qr-type">单选</span><span class="qr-text">两个子空间维数之和减空间维数：<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">7</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">6</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">10</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">3</span></span></span></span>，这是交的最小维数。</span></li><li class="qrow"><span class="qr-no">10 月 20 日 第 9 题</span><span class="qr-type">单选</span><span class="qr-text">行秩等于列秩，故 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop"><span class="mord mathrm">rank</span></span><span class="mopen">(</span><span class="mord mathnormal">A</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0991em;vertical-align:-0.25em;"></span><span class="mop"><span class="mord mathrm">rank</span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">⊤</span></span></span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span>。</span></li><li class="qrow"><span class="qr-no">10 月 14 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">行秩=列秩=rank(Mᵀ)，且不超过 min(p,q)。</span></li><li class="qrow"><span class="qr-no">8 月 5 日 第 18 题</span><span class="qr-type">多选</span><span class="qr-text"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">800</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2000</span></span></span></span>、秩 500 的矩阵零空间维数 1500；零空间方向上一阶变化为 0，对应平坦/鞍点方向。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Arank-nullity">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-25-q01,2026-11-25-q15,2026-10-20-q09,2026-10-14-q14,2026-08-05-q18" data-list="card:rank-nullity"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="determinant-properties.html"><small>线性代数 上一张</small>← 行列式与伴随矩阵的性质</a>
@@ -227,7 +227,11 @@
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

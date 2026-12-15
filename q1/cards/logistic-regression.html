@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#22c55e" href="../category/classic-ml.html">🌳 经典机器学习</a>
   <a class="count" href="#exam-qs">考过 <b>8</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="logistic-regression"></span>
   <a class="tag" href="../../search.html?q=%E9%80%BB%E8%BE%91%E5%9B%9E%E5%BD%92">逻辑回归</a><a class="tag" href="../../search.html?q=Sigmoid">Sigmoid</a><a class="tag" href="../../search.html?q=%E4%BA%A4%E5%8F%89%E7%86%B5">交叉熵</a><a class="tag" href="../../search.html?q=%E5%86%B3%E7%AD%96%E8%BE%B9%E7%95%8C">决策边界</a><a class="tag" href="../../search.html?q=%E5%9C%A8%E7%BA%BF%E5%AD%A6%E4%B9%A0">在线学习</a><a class="tag" href="../../search.html?q=%E5%87%B8%E4%BC%98%E5%8C%96">凸优化</a>
 </div>
 <div class="card-layout">
@@ -220,8 +220,8 @@
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">8 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 10 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">完全可分时权重发散、共线时系数方差大、log-odds 线性无法自动建模交互；概率并非普遍严重失准。</span></li><li class="qrow"><span class="qr-no">10 月 10 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">L2 使权重收缩但不精确为 0，目标仍凸，等价高斯先验 MAP。</span></li><li class="qrow"><span class="qr-no">9 月 18 日 第 17 题</span><span class="qr-type">多选</span><span class="qr-text">逻辑回归的局限：线性 log-odds、可分时发散、共线不稳；校准通常不差，「通常要 Platt」过强。</span></li><li class="qrow"><span class="qr-no">9 月 16 日 第 2 题</span><span class="qr-type">单选</span><span class="qr-text">逻辑回归最典型是二分类。</span></li><li class="qrow"><span class="qr-no">9 月 11 日 第 3 题</span><span class="qr-type">单选</span><span class="qr-text">逻辑回归用 MLE，等价于最小化交叉熵。</span></li><li class="qrow"><span class="qr-no">9 月 9 日 第 4 题</span><span class="qr-type">单选</span><span class="qr-text">MSE 配 sigmoid 非凸，交叉熵目标凸。</span></li><li class="qrow"><span class="qr-no">9 月 8 日 第 10 题</span><span class="qr-type">单选</span><span class="qr-text"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">−</span><span class="mord">1</span></span></span></span>，<span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">σ</span><span class="mopen">(</span><span class="mord">−</span><span class="mord">1</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.269</span></span></span></span>。</span></li><li class="qrow"><span class="qr-no">8 月 5 日 第 19 题</span><span class="qr-type">多选</span><span class="qr-text">在线逻辑回归：AdaGrad 适配稀疏特征，能跟踪概念漂移，单样本更新即 batch=1 的 SGD；固定学习率不保证严格收敛。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Alogistic-regression">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-10-q16,2026-10-10-q16,2026-09-18-q17,2026-09-16-q02,2026-09-11-q03,2026-09-09-q04,2026-09-08-q10,2026-08-05-q19" data-list="card:logistic-regression"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="knn-kmeans.html"><small>经典机器学习 上一张</small>← KNN 与 K-Means：近邻分类 vs 聚类</a>
@@ -230,7 +230,11 @@
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

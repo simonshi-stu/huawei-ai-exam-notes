@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#f59e0b" href="../category/optimization.html">⛰️ 优化方法</a>
   <a class="count" href="#exam-qs">考过 <b>14</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="optimizers"></span>
   <a class="tag" href="../../search.html?q=SGD">SGD</a><a class="tag" href="../../search.html?q=Momentum">Momentum</a><a class="tag" href="../../search.html?q=Adam">Adam</a><a class="tag" href="../../search.html?q=AdamW">AdamW</a><a class="tag" href="../../search.html?q=%E5%81%8F%E5%B7%AE%E6%A0%A1%E6%AD%A3">偏差校正</a><a class="tag" href="../../search.html?q=%E6%9D%83%E9%87%8D%E8%A1%B0%E5%87%8F">权重衰减</a>
 </div>
 <div class="card-layout">
@@ -336,8 +336,8 @@ M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">14 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">12 月 9 日 第 3 题</span><span class="qr-type">单选</span><span class="qr-text">小批量 SGD 用一小批样本的梯度做无偏估计，一个 epoch 内就能更新很多次参数。</span></li><li class="qrow"><span class="qr-no">11 月 25 日 第 12 题</span><span class="qr-type">单选</span><span class="qr-text">AdamW 通常对 bias 和 LayerNorm/RMSNorm 的缩放参数关闭 weight decay，权重矩阵照常衰减。</span></li><li class="qrow"><span class="qr-no">11 月 19 日 第 17 题</span><span class="qr-type">多选</span><span class="qr-text">稀疏梯度用 Adam 类更合适；换优化器要联动调学习率；没有万能最优优化器，训练损失低也不保证泛化。</span></li><li class="qrow"><span class="qr-no">11 月 10 日 第 17 题</span><span class="qr-type">多选</span><span class="qr-text">RMSProp 解决 AdaGrad 衰减过快；Adam 融合动量与二阶矩；AdaGrad 适合稀疏但后期可能停滞。</span></li><li class="qrow"><span class="qr-no">11 月 3 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">Adam 多存二阶矩、偏差校正修初期低估、EMA 随梯度衰减、自适应步长抑制峡谷震荡；四项都对。</span></li><li class="qrow"><span class="qr-no">10 月 27 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">Adam 的学习率仍需要调，不能随便设；其余三项正确。</span></li><li class="qrow"><span class="qr-no">10 月 13 日 第 3 题</span><span class="qr-type">单选</span><span class="qr-text">梯度下降沿负梯度方向更新。</span></li><li class="qrow"><span class="qr-no">10 月 13 日 第 18 题</span><span class="qr-type">多选</span><span class="qr-text">学习率大走得更远、不可导不能直接套、沿负梯度；不是每轮必须单样本。</span></li><li class="qrow"><span class="qr-no">10 月 9 日 第 19 题</span><span class="qr-type">多选</span><span class="qr-text">AdaGrad 稀疏但后期步长小，RMSProp/Adam 自适应；Adam 不保证全局最优，SGD 仍常用。</span></li><li class="qrow"><span class="qr-no">9 月 17 日 第 17 题</span><span class="qr-type">多选</span><span class="qr-text">AdaGrad、RMSProp、Adam 的描述成立；SGD 仍常用，Adam 不保证全局最优。</span></li><li class="qrow"><span class="qr-no">9 月 16 日 第 1 题</span><span class="qr-type">单选</span><span class="qr-text">Adam 的学习率仍需调，不能随便设；其余三项正确。</span></li><li class="qrow"><span class="qr-no">9 月 16 日 第 8 题</span><span class="qr-type">单选</span><span class="qr-text"><span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">m</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">0.8</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">0.5</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">0.2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1.5</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.7</span></span></span></span>。</span></li><li class="qrow"><span class="qr-no">9 月 2 日 第 20 题</span><span class="qr-type">多选</span><span class="qr-text">Adam 通常更快、SGD 常找更平坦极小；自适应优化器仍需调学习率。</span></li><li class="qrow"><span class="qr-no">8 月 19 日 第 15 题</span><span class="qr-type">单选</span><span class="qr-text">动量加速收敛并抑制山谷震荡。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Aoptimizers">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-12-09-q03,2026-11-25-q12,2026-11-19-q17,2026-11-10-q17,2026-11-03-q16,2026-10-27-q14,2026-10-13-q03,2026-10-13-q18,2026-10-09-q19,2026-09-17-q17,2026-09-16-q01,2026-09-16-q08,2026-09-02-q20,2026-08-19-q15" data-list="card:optimizers"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <span></span>
@@ -346,7 +346,11 @@ M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">�
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

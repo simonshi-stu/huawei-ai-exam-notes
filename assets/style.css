@@ -109,7 +109,7 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 .35em; border: 1px sol
 /* 标记 */
 .pill, .tag, .flag, .my-status { display: inline-block; font-size: .78rem; line-height: 1.55; padding: 1px 10px; border-radius: 999px; margin-right: 6px; vertical-align: middle; font-weight: 500; white-space: nowrap; }
 .pill { background: var(--accent-soft); color: var(--accent-2); font-weight: 600; }
-.pill-mock { background: #eef2ff; color: #4f46e5; }
+.pill-note { background: #eef2ff; color: #4f46e5; }
 .tag { background: #f1f5f9; color: #475569; }
 .tag:hover { background: var(--accent-soft); color: var(--accent-2); text-decoration: none; }
 .flag-dispute { background: var(--bad-soft); color: var(--bad); font-weight: 700; }
@@ -510,3 +510,19 @@ a.cell:hover { text-decoration: none; filter: brightness(.96); }
   .qrow .qr-text, .qrow .qr-card { grid-column: 2; }
   .qrow-head { display: none; }
 }
+
+/* 题库：没导入时的说明、线上索引更新提示、题库页 */
+.bank-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin: 14px 0; padding: 14px 18px; background: var(--accent-soft); border: 1.5px solid var(--accent-line); border-radius: 14px; }
+.bank-notice p { margin: 0; flex: 1 1 320px; }
+.bank-notice.bank-stale { background: var(--warn-soft); border-color: var(--warn-line); }
+.qz-main .bank-notice { flex-direction: column; align-items: flex-start; padding: 28px 24px; }
+.qr-locked { font-size: .9em; }
+.bank-ok { color: var(--ok); }
+.bank-warn { color: var(--warn); }
+.bank-table { border-collapse: collapse; margin: 8px 0 14px; }
+.bank-table th { text-align: left; font-weight: 500; color: var(--muted); padding: 4px 16px 4px 0; white-space: nowrap; }
+.bank-table td { padding: 4px 0; }
+.bank-msg { margin-top: 12px; padding: 10px 14px; border-radius: 10px; background: #fff; border: 1px solid var(--line); }
+.bank-msg.ok { background: var(--ok-soft); border-color: var(--ok-line); }
+.bank-msg.bad { background: var(--bad-soft); border-color: var(--bad-line); }
+.bank-msg ul { margin: 6px 0 0; padding-left: 20px; }

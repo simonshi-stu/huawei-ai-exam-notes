@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#22c55e" href="../category/classic-ml.html">🌳 经典机器学习</a>
   <a class="count" href="#exam-qs">考过 <b>13</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="overfitting-regularization"></span>
   <a class="tag" href="../../search.html?q=%E8%BF%87%E6%8B%9F%E5%90%88">过拟合</a><a class="tag" href="../../search.html?q=%E5%81%8F%E5%B7%AE%E6%96%B9%E5%B7%AE">偏差方差</a><a class="tag" href="../../search.html?q=%E6%AD%A3%E5%88%99%E5%8C%96">正则化</a><a class="tag" href="../../search.html?q=Dropout">Dropout</a><a class="tag" href="../../search.html?q=%E6%97%A9%E5%81%9C">早停</a><a class="tag" href="../../search.html?q=%E6%9D%83%E9%87%8D%E8%A1%B0%E5%87%8F">权重衰减</a>
 </div>
 <div class="card-layout">
@@ -235,8 +235,8 @@ L1 的等高线是菱形，最优解容易落在坐标轴上，某些系数恰�
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">13 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">12 月 9 日 第 11 题</span><span class="qr-type">单选</span><span class="qr-text">多项式阶数是模型复杂度的旋钮，应按验证集或交叉验证误差，选在欠拟合与过拟合之间的位置。</span></li><li class="qrow"><span class="qr-no">10 月 28 日 第 5 题</span><span class="qr-type">单选</span><span class="qr-text">训练困惑度降、真实提问反弹且复述套话，是过拟合；用权重衰减/Dropout/早停，后续 RLHF 提升事实性。</span></li><li class="qrow"><span class="qr-no">10 月 21 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">训练 94/测试 57 是过拟合：Dropout、L2、更多数据、特征选择都可能改善；加层会加重。</span></li><li class="qrow"><span class="qr-no">10 月 14 日 第 5 题</span><span class="qr-type">单选</span><span class="qr-text">训练 97%、测试 58%，典型过拟合。</span></li><li class="qrow"><span class="qr-no">10 月 13 日 第 1 题</span><span class="qr-type">单选</span><span class="qr-text">训练误差小、验证误差大，是过拟合的典型信号。</span></li><li class="qrow"><span class="qr-no">10 月 13 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">推理时关闭 Dropout，使用全部神经元（通常缩放）。</span></li><li class="qrow"><span class="qr-no">10 月 13 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">L2、Dropout、更多数据都能减轻过拟合；学习率加到发散不是正则。</span></li><li class="qrow"><span class="qr-no">9 月 22 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">L1/L2/Dropout 是正则化；交叉验证是模型选择。</span></li><li class="qrow"><span class="qr-no">9 月 18 日 第 9 题</span><span class="qr-type">单选</span><span class="qr-text">过拟合是低偏差、高方差。</span></li><li class="qrow"><span class="qr-no">9 月 16 日 第 17 题</span><span class="qr-type">多选</span><span class="qr-text">欠拟合加容量/多训；正则和「双低」不是欠拟合。</span></li><li class="qrow"><span class="qr-no">9 月 8 日 第 19 题</span><span class="qr-type">多选</span><span class="qr-text">数据规模、正则化、数据多样性提升泛化；把验证集并入训练并训到零误差不是。</span></li><li class="qrow"><span class="qr-no">9 月 2 日 第 2 题</span><span class="qr-type">单选</span><span class="qr-text">训练/验证都低且走平，是欠拟合，应增容量。</span></li><li class="qrow"><span class="qr-no">8 月 19 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">Lasso 稀疏、岭回归唯一、正则越强模型越简单；L2 不会精确置零。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Aoverfitting-regularization">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-12-09-q11,2026-10-28-q05,2026-10-21-q16,2026-10-14-q05,2026-10-13-q01,2026-10-13-q14,2026-10-13-q16,2026-09-22-q16,2026-09-18-q09,2026-09-16-q17,2026-09-08-q19,2026-09-02-q02,2026-08-19-q16" data-list="card:overfitting-regularization"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <span></span>
@@ -245,7 +245,11 @@ L1 的等高线是菱形，最优解容易落在坐标轴上，某些系数恰�
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>题目 · AI 学习站</title>
+<meta name="description" content="个人 AI 学习笔记：华为 AI 方向机考练习题的知识卡，和两个 AI 应用学习项目。">
+<link rel="stylesheet" href="../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../q1/index.html" class="on">机考练习</a><a href="../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../q1/index.html">首页</a><a href="../q1/problems.html" class="on">题目</a><a href="../q1/category/index.html">知识卡</a><a href="../q1/stats.html">统计</a><a href="../q1/bank.html">题库</a></div></nav>
+</header>
+<main class="wrap wide">
+<nav class="crumbs"><a href="index.html">机考练习</a> <span>/</span> <b>题目</b></nav>
+<h1>题目 <span class="muted" id="pb-total"></span></h1>
+<div id="bank-state"></div>
+<div class="pb-summary" id="pb-summary"></div>
+<div class="pb-filters" id="pb-filters">
+  <input type="search" id="f-q" placeholder="搜题干或知识点" aria-label="搜索题干或知识点">
+  <select id="f-st" aria-label="状态"></select>
+  <select id="f-cat" aria-label="分类"></select>
+  <select id="f-card" aria-label="知识点"></select>
+  <select id="f-paper" aria-label="场次"></select>
+  <select id="f-type" aria-label="题型"></select>
+  <select id="f-sort" aria-label="排序"></select>
+  <button type="button" class="btn-text" id="f-clear">清空筛选</button>
+</div>
+<div class="pb-actions">
+  <a class="btn" id="pb-start" href="quiz.html">按当前筛选开始刷题</a>
+  <a class="btn-ghost" href="quiz.html?list=all&random=1">🎲 随机一题</a>
+</div>
+<div class="qrows" id="pb-rows"></div>
+<nav class="pb-pager" id="pb-pager"></nav>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../assets/app.js"></script>
+<script src="../q1/qindex.js"></script>
+<script src="../assets/studycore.js"></script>
+<script src="../assets/study.js"></script>
+<script src="../assets/qbank.js"></script>
+<script src="../assets/qrows.js"></script>
+<script src="../assets/problems.js"></script>
+
+</body>
+</html>

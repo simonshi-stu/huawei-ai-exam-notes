@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#6366f1" href="../category/architectures.html">🏗️ 网络结构</a>
   <a class="count" href="#exam-qs">考过 <b>3</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="positional-encoding"></span>
   <a class="tag" href="../../search.html?q=%E4%BD%8D%E7%BD%AE%E7%BC%96%E7%A0%81">位置编码</a><a class="tag" href="../../search.html?q=%E6%AD%A3%E5%BC%A6%E7%BC%96%E7%A0%81">正弦编码</a><a class="tag" href="../../search.html?q=RoPE">RoPE</a><a class="tag" href="../../search.html?q=%E8%87%AA%E6%B3%A8%E6%84%8F%E5%8A%9B">自注意力</a><a class="tag" href="../../search.html?q=%E9%95%BF%E4%B8%8A%E4%B8%8B%E6%96%87">长上下文</a>
 </div>
 <div class="card-layout">
@@ -231,8 +231,8 @@
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">3 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">12 月 4 日 第 3 题</span><span class="qr-type">单选</span><span class="qr-text">自注意力对输入顺序是置换不变的，必须额外注入位置信息才能区分词序。</span></li><li class="qrow"><span class="qr-no">9 月 18 日 第 1 题</span><span class="qr-type">单选</span><span class="qr-text">RoPE 对 Q/K 做旋转，使点积携带相对位置。</span></li><li class="qrow"><span class="qr-no">8 月 19 日 第 19 题</span><span class="qr-type">多选</span><span class="qr-text">RoPE 把相对位置注入 Q/K 点积，具外推性，不依赖绝对位置表；不增大 KV。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Apositional-encoding">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-12-04-q03,2026-09-18-q01,2026-08-19-q19" data-list="card:positional-encoding"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="attention-variants.html"><small>网络结构 上一张</small>← 注意力变体：MHA、MQA、GQA 与 MLA</a>
@@ -241,7 +241,11 @@
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
   <a class="count" href="#exam-qs">考过 <b>18</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="tokenization"></span>
   <a class="tag" href="../../search.html?q=%E5%88%86%E8%AF%8D">分词</a><a class="tag" href="../../search.html?q=BPE">BPE</a><a class="tag" href="../../search.html?q=WordPiece">WordPiece</a><a class="tag" href="../../search.html?q=SentencePiece">SentencePiece</a><a class="tag" href="../../search.html?q=%E5%AD%90%E8%AF%8D">子词</a><a class="tag" href="../../search.html?q=%E8%AF%8D%E8%A1%A8">词表</a>
 </div>
 <div class="card-layout">
@@ -209,8 +209,8 @@ BPE 按「频次」合并，WordPiece 按「合并后语言模型似然增益」
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">18 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 20 日 第 12 题</span><span class="qr-type">单选</span><span class="qr-text">BERT 用 WordPiece 子词切分；BPE 用于 GPT 等，SentencePiece/Unigram 是另一路线。</span></li><li class="qrow"><span class="qr-no">11 月 19 日 第 8 题</span><span class="qr-type">单选</span><span class="qr-text">分词器把文本切成 token 并映射成词表整数 ID。</span></li><li class="qrow"><span class="qr-no">11 月 10 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">Tokenizer 输出整数 token ID 序列。</span></li><li class="qrow"><span class="qr-no">11 月 3 日 第 6 题</span><span class="qr-type">单选</span><span class="qr-text">分词把字符串按词表切成 token 并映射成离散 ID。</span></li><li class="qrow"><span class="qr-no">10 月 28 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">代码分词保留括号/运算符、缩进，变量名用 BPE；删空格会破坏语法。</span></li><li class="qrow"><span class="qr-no">10 月 27 日 第 13 题</span><span class="qr-type">单选</span><span class="qr-text">Tokenizer 先把文字切成词元，再查词表换成编号。</span></li><li class="qrow"><span class="qr-no">10 月 23 日 第 13 题</span><span class="qr-type">单选</span><span class="qr-text">Tokenization 把文本切成模型可处理的最小单元 token。</span></li><li class="qrow"><span class="qr-no">10 月 22 日 第 13 题</span><span class="qr-type">单选</span><span class="qr-text">分词器把文本切成整数 ID 序列。</span></li><li class="qrow"><span class="qr-no">10 月 20 日 第 12 题</span><span class="qr-type">单选</span><span class="qr-text">分词器输出整数 token ID 序列。</span></li><li class="qrow"><span class="qr-no">10 月 14 日 第 7 题</span><span class="qr-type">单选</span><span class="qr-text">领域专名/条款被拆碎，最合理是把它们加入词表成为完整 token。</span></li><li class="qrow"><span class="qr-no">10 月 13 日 第 15 题</span><span class="qr-type">单选</span><span class="qr-text">BPE 反复合并最高频的相邻符号对。</span></li><li class="qrow"><span class="qr-no">10 月 9 日 第 11 题</span><span class="qr-type">单选</span><span class="qr-text">分词器把文本切成整数 ID 序列。</span></li><li class="qrow"><span class="qr-no">9 月 23 日 第 15 题</span><span class="qr-type">单选</span><span class="qr-text">BPE 是子词切分，在词表大小与未登录词之间折中。</span></li><li class="qrow"><span class="qr-no">9 月 22 日 第 5 题</span><span class="qr-type">单选</span><span class="qr-text">Tokenizer 负责把原始文字切分并转换成词表中的编号。</span></li><li class="qrow"><span class="qr-no">9 月 15 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">分词器输出整数 token ID。</span></li><li class="qrow"><span class="qr-no">9 月 10 日 第 15 题</span><span class="qr-type">单选</span><span class="qr-text">BPE 是子词粒度的分词器。</span></li><li class="qrow"><span class="qr-no">9 月 9 日 第 20 题</span><span class="qr-type">多选</span><span class="qr-text">BPE、WordPiece、SentencePiece 是分词方法；Word2Vec 是词向量模型。</span></li><li class="qrow"><span class="qr-no">9 月 8 日 第 1 题</span><span class="qr-type">单选</span><span class="qr-text">Tokenizer 把文本切成 token 并映射为整数 ID。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Atokenization">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-20-q12,2026-11-19-q08,2026-11-10-q14,2026-11-03-q06,2026-10-28-q16,2026-10-27-q13,2026-10-23-q13,2026-10-22-q13,2026-10-20-q12,2026-10-14-q07,2026-10-13-q15,2026-10-09-q11,2026-09-23-q15,2026-09-22-q05,2026-09-15-q14,2026-09-10-q15,2026-09-09-q20,2026-09-08-q01" data-list="card:tokenization"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <span></span>
@@ -219,7 +219,11 @@ BPE 按「频次」合并，WordPiece 按「合并后语言模型似然增益」
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

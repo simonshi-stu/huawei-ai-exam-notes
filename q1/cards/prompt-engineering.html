@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
   <a class="count" href="#exam-qs">考过 <b>1</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="prompt-engineering"></span>
   <a class="tag" href="../../search.html?q=%E6%8F%90%E7%A4%BA%E5%B7%A5%E7%A8%8B">提示工程</a><a class="tag" href="../../search.html?q=Few-Shot">Few-Shot</a><a class="tag" href="../../search.html?q=%E6%80%9D%E7%BB%B4%E9%93%BE">思维链</a><a class="tag" href="../../search.html?q=%E8%87%AA%E4%B8%80%E8%87%B4%E6%80%A7">自一致性</a><a class="tag" href="../../search.html?q=ReAct">ReAct</a>
 </div>
 <div class="card-layout">
@@ -211,8 +211,8 @@
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">1 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">10 月 14 日 第 12 题</span><span class="qr-type">单选</span><span class="qr-text">「Let's think step by step」是思维链（CoT）提示。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Aprompt-engineering">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-10-14-q12" data-list="card:prompt-engineering"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="reinforcement-learning-basics.html"><small>大模型与工程 上一张</small>← 强化学习基础：MDP、回报与分层策略</a>
@@ -221,6 +221,11 @@
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 <script src="../../assets/mermaid.min.js"></script>
 <script src="../../assets/mermaid-init.js"></script>
 

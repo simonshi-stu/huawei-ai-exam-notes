@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
   <a class="count" href="#exam-qs">考过 <b>5</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="zero-data-parallel"></span>
   <a class="tag" href="../../search.html?q=ZeRO">ZeRO</a><a class="tag" href="../../search.html?q=%E6%95%B0%E6%8D%AE%E5%B9%B6%E8%A1%8C">数据并行</a><a class="tag" href="../../search.html?q=%E4%BC%98%E5%8C%96%E5%99%A8%E7%8A%B6%E6%80%81">优化器状态</a><a class="tag" href="../../search.html?q=%E6%A2%AF%E5%BA%A6%E5%88%86%E7%89%87">梯度分片</a><a class="tag" href="../../search.html?q=%E5%8F%82%E6%95%B0%E5%88%86%E7%89%87">参数分片</a>
 </div>
 <div class="card-layout">
@@ -219,8 +219,8 @@ Adam 为每个参数存一阶矩 <span class="katex"><span class="katex-html" ar
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">5 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 3 日 第 4 题</span><span class="qr-type">单选</span><span class="qr-text">ZeRO-1 切优化器状态，ZeRO-2 加梯度，ZeRO-3 再加模型参数。</span></li><li class="qrow"><span class="qr-no">9 月 23 日 第 2 题</span><span class="qr-type">单选</span><span class="qr-text">数据并行：每张卡放一份完整模型，分别吃不同的小批量数据，再同步梯度。</span></li><li class="qrow"><span class="qr-no">9 月 16 日 第 6 题</span><span class="qr-type">单选</span><span class="qr-text">ZeRO-3 比 ZeRO-1 多切梯度与参数。</span></li><li class="qrow"><span class="qr-no">9 月 11 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">SGD 状态少、Adam 两矩占显存、8-bit 量化省内存、ZeRO 分片降单卡占用。</span></li><li class="qrow"><span class="qr-no">9 月 2 日 第 18 题</span><span class="qr-type">多选</span><span class="qr-text">TP+梯度累积、梯度压缩/异步可降通信；扩 batch 与逐层小包不行。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Azero-data-parallel">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-03-q04,2026-09-23-q02,2026-09-16-q06,2026-09-11-q16,2026-09-02-q18" data-list="card:zero-data-parallel"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="data-curation.html"><small>大模型与工程 上一张</small>← SFT 数据清洗：去重、质量与多样性</a>
@@ -229,7 +229,11 @@ Adam 为每个参数存一阶矩 <span class="katex"><span class="katex-html" ar
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

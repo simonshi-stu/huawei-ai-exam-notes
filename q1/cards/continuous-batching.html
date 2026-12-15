@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
   <a class="count" href="#exam-qs">考过 <b>1</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="continuous-batching"></span>
   <a class="tag" href="../../search.html?q=continuous%20batching">continuous batching</a><a class="tag" href="../../search.html?q=%E9%9D%99%E6%80%81%E6%89%B9%E5%A4%84%E7%90%86">静态批处理</a><a class="tag" href="../../search.html?q=LLM%20serving">LLM serving</a><a class="tag" href="../../search.html?q=%E5%90%9E%E5%90%90">吞吐</a><a class="tag" href="../../search.html?q=%E8%B0%83%E5%BA%A6">调度</a><a class="tag" href="../../search.html?q=KV%20Cache">KV Cache</a>
 </div>
 <div class="card-layout">
@@ -209,8 +209,8 @@ batch 按最长请求对齐，短请求完成后其槽位不能接新请求，�
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">1 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">9 月 11 日 第 15 题</span><span class="qr-type">多选</span><span class="qr-text">连续批处理提高利用率、缩短等待、适配变长输出。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Acontinuous-batching">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-09-11-q15" data-list="card:continuous-batching"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="advantage-function-rl.html"><small>大模型与工程 上一张</small>← 优势函数与广义优势估计（GAE）</a>
@@ -219,7 +219,11 @@ batch 按最长请求对齐，短请求完成后其槽位不能接新请求，�
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

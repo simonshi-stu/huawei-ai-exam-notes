@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#3b82f6" href="../category/linear-algebra.html">🧮 线性代数</a>
   <a class="count" href="#exam-qs">考过 <b>2</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="eigenvalues-eigenvectors"></span>
   <a class="tag" href="../../search.html?q=%E7%89%B9%E5%BE%81%E5%80%BC">特征值</a><a class="tag" href="../../search.html?q=%E7%89%B9%E5%BE%81%E5%90%91%E9%87%8F">特征向量</a><a class="tag" href="../../search.html?q=%E9%9B%B6%E7%A9%BA%E9%97%B4">零空间</a><a class="tag" href="../../search.html?q=%E5%AF%B9%E8%A7%92%E5%8C%96">对角化</a><a class="tag" href="../../search.html?q=%E8%B0%B1%E5%AE%9A%E7%90%86">谱定理</a><a class="tag" href="../../search.html?q=%E4%BB%A3%E6%95%B0%E9%87%8D%E6%95%B0">代数重数</a>
 </div>
 <div class="card-layout">
@@ -211,8 +211,8 @@
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">2 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">9 月 17 日 第 2 题</span><span class="qr-type">单选</span><span class="qr-text">零空间向量是 λ=0 的特征向量；再叠加 λ=3 分量就不再是特征向量。</span></li><li class="qrow"><span class="qr-no">9 月 10 日 第 9 题</span><span class="qr-type">单选</span><span class="qr-text">迹等于特征值之和 <span class="katex"><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">5</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">−</span><span class="mord">2</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">3</span></span></span></span>。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Aeigenvalues-eigenvectors">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-09-17-q02,2026-09-10-q09" data-list="card:eigenvalues-eigenvectors"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="matrix-decompositions.html"><small>线性代数 上一张</small>← 矩阵分解：LU、QR、Cholesky、特征与 SVD</a>
@@ -221,7 +221,11 @@
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

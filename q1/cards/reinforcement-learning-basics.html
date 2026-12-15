@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
   <a class="count" href="#exam-qs">考过 <b>1</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="reinforcement-learning-basics"></span>
   <a class="tag" href="../../search.html?q=%E5%BC%BA%E5%8C%96%E5%AD%A6%E4%B9%A0">强化学习</a><a class="tag" href="../../search.html?q=MDP">MDP</a><a class="tag" href="../../search.html?q=%E5%9B%9E%E6%8A%A5">回报</a><a class="tag" href="../../search.html?q=%E7%AD%96%E7%95%A5">策略</a><a class="tag" href="../../search.html?q=%E5%88%86%E5%B1%82RL">分层RL</a><a class="tag" href="../../search.html?q=%E5%A5%96%E5%8A%B1%E5%A1%91%E5%BD%A2">奖励塑形</a>
 </div>
 <div class="card-layout">
@@ -212,8 +212,8 @@ RLHF 的环境是「语言模型 + 人类偏好奖励模型」，动作是 token
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">1 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">8 月 5 日 第 3 题</span><span class="qr-type">单选</span><span class="qr-text">逐项算：S1 成功 +6，S2 失败 -8/4=-2，跳过 S3/S4 追加 -(16+20)/2=-18，总计 -14。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Areinforcement-learning-basics">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-08-05-q03" data-list="card:reinforcement-learning-basics"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="pass-at-k.html"><small>大模型与工程 上一张</small>← Pass@k：代码生成的无偏估计指标</a>
@@ -222,7 +222,11 @@ RLHF 的环境是「语言模型 + 人类偏好奖励模型」，动作是 token
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
   <a class="count" href="#exam-qs">考过 <b>5</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="data-curation"></span>
   <a class="tag" href="../../search.html?q=%E6%95%B0%E6%8D%AE%E6%B8%85%E6%B4%97">数据清洗</a><a class="tag" href="../../search.html?q=%E5%8E%BB%E9%87%8D">去重</a><a class="tag" href="../../search.html?q=%E5%A4%9A%E6%A0%B7%E6%80%A7">多样性</a><a class="tag" href="../../search.html?q=%E8%81%9A%E7%B1%BB%E9%87%87%E6%A0%B7">聚类采样</a><a class="tag" href="../../search.html?q=%E6%95%B0%E6%8D%AE%E6%B1%A1%E6%9F%93">数据污染</a>
 </div>
 <div class="card-layout">
@@ -226,8 +226,8 @@ SFT 数据量小、训练多轮，重复样本会被反复学习，模型记住�
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">5 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 20 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">先嵌入聚类去语义重复，再在每个簇内均匀抽样，兼顾去重与多样性。</span></li><li class="qrow"><span class="qr-no">10 月 21 日 第 6 题</span><span class="qr-type">单选</span><span class="qr-text">Self-Instruct 从少量人写的示例指令出发，让模型自举生成更多指令。</span></li><li class="qrow"><span class="qr-no">10 月 21 日 第 14 题</span><span class="qr-type">单选</span><span class="qr-text">大模型生成 + 多轮人工校验/事实对齐，兼顾多样性与真实性。</span></li><li class="qrow"><span class="qr-no">10 月 20 日 第 19 题</span><span class="qr-type">多选</span><span class="qr-text">时效、字段正确性、完整性、跨表一致性都要核对。</span></li><li class="qrow"><span class="qr-no">9 月 23 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">多样性看长度/任务占比/嵌入覆盖/句式结构；预训练 token 数无关。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Adata-curation">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-20-q14,2026-10-21-q06,2026-10-21-q14,2026-10-20-q19,2026-09-23-q16" data-list="card:data-curation"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="agent-basics.html"><small>大模型与工程 上一张</small>← LLM Agent：ReAct、规划与工具调用</a>
@@ -236,6 +236,11 @@ SFT 数据量小、训练多轮，重复样本会被反复学习，模型记住�
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 <script src="../../assets/mermaid.min.js"></script>
 <script src="../../assets/mermaid-init.js"></script>
 

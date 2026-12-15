@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#22c55e" href="../category/classic-ml.html">🌳 经典机器学习</a>
   <a class="count" href="#exam-qs">考过 <b>2</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="random-forest"></span>
   <a class="tag" href="../../search.html?q=%E9%9A%8F%E6%9C%BA%E6%A3%AE%E6%9E%97">随机森林</a><a class="tag" href="../../search.html?q=Bagging">Bagging</a><a class="tag" href="../../search.html?q=%E8%87%AA%E5%8A%A9%E9%87%87%E6%A0%B7">自助采样</a><a class="tag" href="../../search.html?q=%E7%89%B9%E5%BE%81%E9%9A%8F%E6%9C%BA">特征随机</a><a class="tag" href="../../search.html?q=OOB">OOB</a><a class="tag" href="../../search.html?q=%E6%96%B9%E5%B7%AE">方差</a>
 </div>
 <div class="card-layout">
@@ -215,8 +215,8 @@ RF 并行、调参少、对噪声稳，适合快速基线；GBDT 串行、精度
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">2 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 10 日 第 15 题</span><span class="qr-type">单选</span><span class="qr-text">随机森林在每个节点分裂前随机抽一部分特征，再从子集里选最优切分。</span></li><li class="qrow"><span class="qr-no">10 月 9 日 第 13 题</span><span class="qr-type">单选</span><span class="qr-text">随机森林用去相关的多棵树投票/平均，降方差。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Arandom-forest">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-10-q15,2026-10-09-q13" data-list="card:random-forest"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="feature-encoding.html"><small>经典机器学习 上一张</small>← 类别特征编码</a>
@@ -225,7 +225,11 @@ RF 并行、调参少、对噪声稳，适合快速基线；GBDT 串行、精度
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

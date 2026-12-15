@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#6366f1" href="../category/architectures.html">🏗️ 网络结构</a>
   <a class="count" href="#exam-qs">考过 <b>4</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="video-multimodal-tokens"></span>
   <a class="tag" href="../../search.html?q=%E8%A7%86%E9%A2%91%E7%90%86%E8%A7%A3">视频理解</a><a class="tag" href="../../search.html?q=%E8%A7%86%E8%A7%89token">视觉token</a><a class="tag" href="../../search.html?q=ViT">ViT</a><a class="tag" href="../../search.html?q=%E9%87%87%E6%A0%B7">采样</a><a class="tag" href="../../search.html?q=%E6%B1%A0%E5%8C%96">池化</a><a class="tag" href="../../search.html?q=%E5%A4%9A%E6%A8%A1%E6%80%81">多模态</a>
 </div>
 <div class="card-layout">
@@ -225,8 +225,8 @@
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">4 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">12 月 4 日 第 2 题</span><span class="qr-type">单选</span><span class="qr-text">视频 LLM 的主流做法是采样若干帧、逐帧过 ViT，再做 pooling/压缩控制视觉 token 预算。</span></li><li class="qrow"><span class="qr-no">11 月 11 日 第 7 题</span><span class="qr-type">单选</span><span class="qr-text">视觉 token 随分辨率/帧数快速增长，会超出上下文或带来不可接受的计算开销。</span></li><li class="qrow"><span class="qr-no">10 月 21 日 第 8 题</span><span class="qr-type">单选</span><span class="qr-text">视觉 token 压缩后序列变短，后面的计算和显存都跟着省。</span></li><li class="qrow"><span class="qr-no">8 月 19 日 第 5 题</span><span class="qr-type">单选</span><span class="qr-text">音频编码后经交叉注意力/AdaIN 注入视频 UNet 时序层。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Avideo-multimodal-tokens">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-12-04-q02,2026-11-11-q07,2026-10-21-q08,2026-08-19-q05" data-list="card:video-multimodal-tokens"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="cnn-basics.html"><small>网络结构 上一张</small>← 卷积神经网络基础：卷积、池化与感受野</a>
@@ -235,7 +235,11 @@
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

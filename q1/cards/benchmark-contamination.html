@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#ec4899" href="../category/evaluation.html">📏 模型评估</a>
   <a class="count" href="#exam-qs">考过 <b>2</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="benchmark-contamination"></span>
   <a class="tag" href="../../search.html?q=%E6%95%B0%E6%8D%AE%E6%B1%A1%E6%9F%93">数据污染</a><a class="tag" href="../../search.html?q=%E6%B3%84%E6%BC%8F">泄漏</a><a class="tag" href="../../search.html?q=%E5%9F%BA%E5%87%86%E6%B5%8B%E8%AF%95">基准测试</a><a class="tag" href="../../search.html?q=%E5%8E%BB%E9%87%8D">去重</a><a class="tag" href="../../search.html?q=%E6%B3%9B%E5%8C%96%E8%AF%84%E4%BC%B0">泛化评估</a>
 </div>
 <div class="card-layout">
@@ -204,8 +204,8 @@ SFT 数据量小、重复多，模型会直接记住答案和格式；测试时�
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">2 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 25 日 第 16 题</span><span class="qr-type">多选</span><span class="qr-text">训练/微调混入评测原题、把测试样本当 few-shot、预训练语料不去重，都会造成污染；调温度不会。</span></li><li class="qrow"><span class="qr-no">11 月 6 日 第 18 题</span><span class="qr-type">多选</span><span class="qr-text">Canary、同义改写、时间切分、哈希比对都能检测/缓解污染；公开评测集反而加重污染。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Abenchmark-contamination">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-25-q16,2026-11-06-q18" data-list="card:benchmark-contamination"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="cross-validation.html"><small>模型评估 上一张</small>← 交叉验证</a>
@@ -214,6 +214,11 @@ SFT 数据量小、重复多，模型会直接记住答案和格式；测试时�
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 <script src="../../assets/mermaid.min.js"></script>
 <script src="../../assets/mermaid-init.js"></script>
 

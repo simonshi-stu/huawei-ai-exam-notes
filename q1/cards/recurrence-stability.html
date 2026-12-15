@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#06b6d4" href="../category/numerical.html">🔢 数值计算</a>
   <a class="count" href="#exam-qs">考过 <b>2</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="recurrence-stability"></span>
   <a class="tag" href="../../search.html?q=%E9%80%92%E6%8E%A8">递推</a><a class="tag" href="../../search.html?q=%E6%95%B0%E5%80%BC%E7%A8%B3%E5%AE%9A%E6%80%A7">数值稳定性</a><a class="tag" href="../../search.html?q=%E8%AF%AF%E5%B7%AE%E6%94%BE%E5%A4%A7">误差放大</a><a class="tag" href="../../search.html?q=%E7%BB%9D%E5%AF%B9%E8%AF%AF%E5%B7%AE">绝对误差</a><a class="tag" href="../../search.html?q=%E6%9D%A1%E4%BB%B6%E6%95%B0">条件数</a>
 </div>
 <div class="card-layout">
@@ -207,8 +207,8 @@
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">2 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 3 日 第 7 题</span><span class="qr-type">单选</span><span class="qr-text">递推稳定指误差随步数保持有界、不发散，不是每步都不超过初值。</span></li><li class="qrow"><span class="qr-no">10 月 20 日 第 5 题</span><span class="qr-type">单选</span><span class="qr-text">递推稳定指误差随步数保持有界，不无限放大。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Arecurrence-stability">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-03-q07,2026-10-20-q05" data-list="card:recurrence-stability"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="conjugate-gradient.html"><small>数值计算 上一张</small>← 共轭梯度法（CG）</a>
@@ -217,7 +217,11 @@
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>

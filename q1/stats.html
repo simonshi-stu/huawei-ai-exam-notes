@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>统计 · AI 学习站</title>
+<meta name="description" content="个人 AI 学习笔记：华为 AI 方向机考练习题的知识卡，和两个 AI 应用学习项目。">
+<link rel="stylesheet" href="../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../q1/index.html" class="on">机考练习</a><a href="../ai-apps/index.html">项目实作</a></nav>
+    <form class="search-box" action="../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../q1/index.html">首页</a><a href="../q1/problems.html">题目</a><a href="../q1/category/index.html">知识卡</a><a href="../q1/stats.html" class="on">统计</a><a href="../q1/bank.html">题库</a></div></nav>
+</header>
+<main class="wrap">
+<nav class="crumbs"><a href="index.html">机考练习</a> <span>/</span> <b>统计</b></nav>
+<h1>统计</h1>
+<p class="muted">「已掌握」只算标了「确定」并且答对的题。错过的题要连续两次确定答对才算掌握。</p>
+<div class="kpis" id="kpi"></div>
+<section class="panel"><h2>做题本</h2>
+  <div id="bank-state"></div>
+  <p class="muted small">按天和场次分组，点开看逐题。</p>
+  <div class="nb-filter" id="nb-filter"></div>
+  <div id="notebook"></div>
+</section>
+<section class="panel"><h2>每道题的状态</h2><div id="dist"></div></section>
+<div class="panel-row">
+  <section class="panel"><h2>最近 14 天</h2><div class="days" id="days"></div>
+    <p class="muted small">每日目标 <input type="number" id="goal" min="1" max="500" class="goal-input"> 题</p></section>
+  <section class="panel"><h2>最需要回炉的知识卡</h2><ol class="weak" id="weak"></ol></section>
+</div>
+<section class="panel"><h2>各分类掌握情况</h2>
+<div class="table-wrap"><table class="cat-table"><thead><tr><th>分类</th><th>掌握（深色）/ 做过（浅色）</th><th>已掌握</th><th>做过</th><th>要复习</th></tr></thead><tbody id="cats"></tbody></table></div></section>
+<section class="panel"><h2>作答记录</h2>
+  <p class="muted small">题库文件在 <a href="bank.html">题库</a> 页管理。</p>
+  
+  <div id="data-panel"></div></section>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../assets/app.js"></script>
+<script src="../q1/qindex.js"></script>
+<script src="../assets/studycore.js"></script>
+<script src="../assets/study.js"></script>
+<script src="../assets/qbank.js"></script>
+<script src="../assets/stats.js"></script>
+
+</body>
+</html>

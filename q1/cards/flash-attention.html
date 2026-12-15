@@ -18,7 +18,7 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/category/index.html" class="on">知识卡</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../../q1/index.html">首页</a><a href="../../q1/problems.html">题目</a><a href="../../q1/category/index.html" class="on">知识卡</a><a href="../../q1/stats.html">统计</a><a href="../../q1/bank.html">题库</a></div></nav>
 </header>
 <main class="wrap">
 
@@ -27,7 +27,7 @@
 <div class="card-meta">
   <a class="pill pill-cat" style="--c:#14b8a6" href="../category/llm-engineering.html">🤖 大模型与工程</a>
   <a class="count" href="#exam-qs">考过 <b>6</b> 次</a>
-  
+  <span class="my-progress" id="my-progress" data-card="flash-attention"></span>
   <a class="tag" href="../../search.html?q=FlashAttention">FlashAttention</a><a class="tag" href="../../search.html?q=%E5%88%86%E5%9D%97">分块</a><a class="tag" href="../../search.html?q=%E5%9C%A8%E7%BA%BFsoftmax">在线softmax</a><a class="tag" href="../../search.html?q=HBM">HBM</a><a class="tag" href="../../search.html?q=SRAM">SRAM</a><a class="tag" href="../../search.html?q=IO%E4%BC%98%E5%8C%96">IO优化</a>
 </div>
 <div class="card-layout">
@@ -235,8 +235,8 @@ Flash 优化 attention 计算的 HBM IO，Paged 优化 KV Cache 的显存分配�
 </div>
 <section class="exam-qs" id="exam-qs">
   <h2>考过这张卡的题 <span class="muted">6 道</span></h2>
-  <p class="muted small">只列题号和考点，题目原文不公开。</p>
-  <ul class="qrows qrows-static"><li class="qrow"><span class="qr-no">11 月 25 日 第 13 题</span><span class="qr-type">单选</span><span class="qr-text">FlashAttention 用分块和算子融合把 attention 留在 SRAM 里算，避免大矩阵写回 HBM。</span></li><li class="qrow"><span class="qr-no">11 月 11 日 第 5 题</span><span class="qr-type">单选</span><span class="qr-text">FlashAttention 把注意力块留在 SRAM 上做 softmax，避免写回 HBM。</span></li><li class="qrow"><span class="qr-no">9 月 11 日 第 9 题</span><span class="qr-type">单选</span><span class="qr-text">FlashAttention 分块+融合，减少 HBM 读写。</span></li><li class="qrow"><span class="qr-no">9 月 11 日 第 17 题</span><span class="qr-type">多选</span><span class="qr-text">因果块跳过、在线 softmax 合并、重算代替存 P 都正确；V2 反而增加了序列维并行。</span></li><li class="qrow"><span class="qr-no">9 月 2 日 第 6 题</span><span class="qr-type">单选</span><span class="qr-text">FlashAttention 的核心收益是减少 HBM 访问。</span></li><li class="qrow"><span class="qr-no">8 月 19 日 第 2 题</span><span class="qr-type">单选</span><span class="qr-text">Tiling 把计算留在 SRAM，减少 HBM 访问。</span></li></ul>
+  <p class="muted small">点一行进入那道题；<a href="../quiz.html?list=card%3Aflash-attention">按顺序刷这张卡的题</a>。题目不随网站提供，<a href="../bank.html">导入题库</a>后显示题干。</p>
+  <div class="qrows" id="card-qrows" data-keys="2026-11-25-q13,2026-11-11-q05,2026-09-11-q09,2026-09-11-q17,2026-09-02-q06,2026-08-19-q02" data-list="card:flash-attention"><p class="muted">载入中…</p></div>
 </section>
 <nav class="pager">
   <a class="prev" href="paged-attention.html"><small>大模型与工程 上一张</small>← PagedAttention 与 KV Cache 分页管理</a>
@@ -245,7 +245,11 @@ Flash 优化 attention 计算的 HBM IO，Paged 优化 KV Cache 的显存分配�
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../../assets/app.js"></script>
-
+<script src="../../q1/qindex.js"></script>
+<script src="../../assets/studycore.js"></script>
+<script src="../../assets/study.js"></script>
+<script src="../../assets/qbank.js"></script>
+<script src="../../assets/qrows.js"></script>
 
 </body>
 </html>
