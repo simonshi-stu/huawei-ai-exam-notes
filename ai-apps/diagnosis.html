@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>排查过程 · AI 学习站</title>
+<meta name="description" content="个人 AI 学习笔记：华为 AI 方向机考练习题的知识卡，和两个 AI 应用学习项目。">
+<link rel="stylesheet" href="../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../q1/index.html">机考练习</a><a href="../ai-apps/index.html" class="on">项目实作</a></nav>
+    <form class="search-box" action="../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../ai-apps/index.html">概览</a><a href="../ai-apps/experiments.html">实验结果</a><a href="../ai-apps/diagnosis.html" class="on">排查过程</a><a href="../ai-apps/levels.html">关卡目录</a></div></nav>
+</header>
+<main class="wrap">
+<nav class="crumbs"><a href="index.html">项目实作</a><span>/</span><b>排查过程</b></nav>
+<h1>排查过程</h1>
+<p class="muted">第一次在真实数据上跑，两个项目的结果都很差。下面是 11 个查出来的问题，每个都做成了课程里的一关。点开看原因。</p>
+<details><summary>A9-1 加了 BM25，证据去哪了</summary><div class="details-body">
+<p><b>现象：</b>排名第一的段落连目标公司的名字都没有。</p>
+<p><b>问题：</b>稀有词排在业务词前面</p>
+<p>套话中的单位词在库里很少见，匹配时权重大。报表又可能换了一个说法。</p>
+<p class="muted">这一关做什么：把第一名和证据块的分数拆到每个查询词，看谁在给错误段落加分。</p></div></details>
+<details><summary>A9-2 页码有没有对齐</summary><div class="details-body">
+<p><b>现象：</b>一份报告找不到证据，换个文件却也能命中。</p>
+<p><b>问题：</b>跨文档的同一页号被算成命中</p>
+<p>只保留页号会把不同文档的第 7 页混在一起。</p>
+<p class="muted">这一关做什么：先固定检索结果，只把标准页分别前移和后移一页，看看命中会不会集中在相邻页。</p></div></details>
+<details><summary>A9-3 谁把证据页挤出前五</summary><div class="details-body">
+<p><b>现象：</b>2026-12-14，runs/a50/ 的融合粗排命中 12/50，整段重排 14/50，首句配前 30 条候选 21/50。总数看不到每题如何变化。</p>
+<p><b>问题：</b>只看总数，漏掉了换题</p>
+<p>一题进入前五、一题跌出前五，变化相抵。短问组还缩小了候选范围，不能把差异全归因于问句。</p>
+<p class="muted">这一关做什么：先保留每道题的第一处证据名次，再把进入前五和跌出前五的题分开数。</p></div></details>
+<details><summary>A9-4 证据页找到了，回答为什么还会错</summary><div class="details-body">
+<p><b>现象：</b>漏检却判对的题也进了减数，差值会低估命中后仍要查的题数。</p>
+<p><b>问题：</b>用命中数减答对数估算生成错误</p>
+<p>向量组的 17 道判对题中，5 道没有命中标准页。20 道命中题中，12 道判对、7 道判错、1 道拒答（2026-12-14，runs/a50）。</p>
+<p class="muted">这一关做什么：把每道题的证据页命中情况和判分标签放在一起，再决定先查哪一步。</p></div></details>
+<details><summary>A9-5 两个判分者分歧在哪</summary><div class="details-body">
+<p><b>现象：</b>两边都判错也会增加一致率，无法靠这个数字选出可信的判分者。</p>
+<p><b>问题：</b>看到一致率就把它当成正确率</p>
+<p>2026-12-14 的 runs/a50-human-review.csv 与 runs/a50 有 81 次标签不同。14 次是一个判对、另一个判错，67 次涉及拒答。核对列的填写者身份未确认，不能把它当成标准答案。</p>
+<p class="muted">这一关做什么：一致率是双方标签相同的题数除以双方都已判的题数。</p></div></details>
+<details><summary>A9-6 实验：一次只改一项检索设置</summary><div class="details-body">
+<p><b>现象：</b>调参题排名靠前，换一批题结论可能改变。也可能只是提高了保留段数。</p>
+<p><b>问题：</b>只看最好的一行就宣布改动有效</p>
+<p>先查过候选是否被截断，重查标准页后才发现要看报表页的分数。后来同时动了问题和候选数，无法分清各自作用。现在从加过滤配置重新逐项比较。</p>
+<p class="muted">这一关做什么：固定题目和其余设置，每次改一项，把提高和下降的结果都留在实验表。</p></div></details>
+<details><summary>B9-1 Agent 为什么 0/20</summary><div class="details-body">
+<p><b>现象：</b>模型反复调用 describe_table 查同一张表，步数用完时交上去的是查看样例行的 SQL。</p>
+<p><b>问题：</b>没超预算也压缩旧的工具结果</p>
+<p>排查经过：同一批题的基线一次生成就对了 3 题，Agent 多走九步反而一题不对，问题在循环里。轨迹记的是原始历史，没存实际发出的内容，用当时的 prepare_messages 把前 4 次请求重算一遍，token 数和记录对得上。</p><p>它不管超没超预算，都先过 summarize_old_steps，只留最新一条工具结果。第 3 次请求时 schools 的列名已被压成“历史结果：未知 SQL，共 0 行”，只是新到的 satscores 表结构更长，总数还在涨。模型又调 describe_table(schools)，被拒；第 4 次 satscores 也被压掉，总数才掉下来。</p><p>20 条轨迹都在第 4 次变少：变少前 1498 到 4562，变少后 684 到 1241，一千出头。token 变少是最好找的信号，找到后还要往前看一步。验收记录写的是 19 题用满步数，按 metrics.json 逐题数是 18 题，另两题用了 9 步和 7 步。</p>
+<p class="muted">这一关做什么：读一条轨迹里每次请求实际发给模型的 token 数，找出消息第一次变少的那一步，再看那一步丢了什么。</p></div></details>
+<details><summary>B9-2 重复调用被拒之后</summary><div class="details-body">
+<p><b>现象：</b>同一张表查了又查，步数用完时还没写出回答问题的 SQL。</p>
+<p><b>问题：</b>拒绝重复调用让模型绕路</p>
+<p>当时的规则是同样的调用直接拒绝，返回“重复调用，未再次执行”，本意是防止原地打转。模型仍然需要列名，被拒后用 run_sql 查 sqlite_master（SQLite 自带的表，存着每张表的建表语句），拿到的信息和 describe_table 一样。</p><p>runs/real-b-tune-agent 的 20 条轨迹里重复调用 41 次，14 条出现绕路，合计 29 次。改成返回上次结果并注明“结果和上次相同”、连续 3 次才拒绝后，runs/b40-tune-agent10 的 40 题绕路 0 次。重复调用还有 76 次，按题平均和改之前差不多：省掉的是绕路，模型照样爱重复问。</p>
+<p class="muted">这一关做什么：数出轨迹里重复的工具调用，再数被拒之后模型为了拿同样的信息绕了几步。</p></div></details>
+<details><summary>B9-3 交上去的不是答案</summary><div class="details-body">
+<p><b>现象：</b>很多错题的 SQL 能执行，结果里也有正确的值，只是多了几列，或者返回了一批行。</p>
+<p><b>问题：</b>交上去的是探索用的查询</p>
+<p>弯路在前面：修完记忆后跑了 10 步和 15 步两组（runs/b40-tune-agent10、b40-tune-agent15），10 步对 9 题，15 步对 8 题，多给 5 步反而少对 1 题，空 SQL 两组都是 11。加步数没用，才回头看交上去的 SQL。</p><p>空 SQL 是收尾那一步没拿到能执行的 SQL。能执行的错题多是探索时的明细查询：带着核对用的列，或者题目问“最高”只要一个数，交的却是一批行。系统把最后一条成功的 SQL 当答案，探索和交卷混在了一起。</p><p>改法：加 submit_sql，模型调用它才算交卷；提示词写明只返回题目问的列；没交卷就结束时用 B1-3 的 extract_sql 从收尾回复里取。重跑（runs/b40-submit-agent10）对 19 题，错题变成空 4、列数不对 8、逻辑不对 9；80 道报告题是 0、13、26。这一轮还顺带改对了 run_sql 的工具说明，B9-5 再拆开看。</p>
+<p class="muted">这一关做什么：把错题按交上去的 SQL 分成空 SQL、能执行但列数不对、能执行但逻辑不对三类，每一类对应一处要改的地方。</p></div></details>
+<details><summary>B9-4 多花的步数值不值</summary><div class="details-body">
+<p><b>现象：</b>总分高了 13.75 个百分点，报告写“显著更好”，交叉表里却有 11 题是基线对、Agent 错。</p>
+<p><b>问题：</b>只看总分就宣布更好</p>
+<p>只看 37.5% 对 51.25%，很容易写成“Agent 明显更好”，验收记录特意要求不写这句。交叉表是把两组的对错放进一张四格表，看每题落在哪一格。净多对 11 题是 22 减 11；另有 11 题基线对、Agent 错，报告里要单列，并抽几题写明原因。</p><p>配对重抽：每次有放回地抽 80 个题号，两组都取这些题的结果算差值，重复一万次，取 2.5% 和 97.5% 分位。下限正好碰到 0。</p><p>分难度看，提升集中在 moderate，9 题对 15 题；challenging 只从 19 到 23。Agent 有 7 题走了兜底，交的 SQL 和同题基线一样，实际是基线的做法。</p><p>费用：metrics.json 里基线 0.220166 元、Agent 3.246738 元，净多对 11 题，每多对一题约 0.28 元。这个数把缓存命中也按全价算了；按账本新增 3.183452 元算，约 0.27 元。</p>
+<p class="muted">这一关做什么：把两组在同一批题上的对错排成交叉表，再算每多对一题多花多少钱，然后才谈“更好”。</p></div></details>
+<details><summary>B9-5 实验：不发请求复现修复前后</summary><div class="details-body">
+<p><b>现象：</b>报告写“加了 submit_sql，正确率从 9/40 提到 19/40”，复查轨迹才发现同一轮还修了 run_sql 的工具说明。</p>
+<p><b>问题：</b>两项改动叠在一起，提升算不清</p>
+<p>评测进程里加载的 run_sql 说明是起始版，缺必填的 sql 参数。b40-tune-agent10 的轨迹里 run_sql 有 41 次参数报错（37 次缺 sql，4 次传了不认识的参数），b40-submit-agent10 是 0 次。修 submit_sql 时顺带改对了说明，两项改动同一轮生效。</p>
+<p class="muted">这一关做什么：用已有运行的轨迹和逐题 SQL，复算修复前后的几组数字，写进实验表，并写清哪些改动叠在了一起。</p></div></details>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../assets/app.js"></script>
+
+
+</body>
+</html>

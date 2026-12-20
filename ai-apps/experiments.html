@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>实验结果 · AI 学习站</title>
+<meta name="description" content="个人 AI 学习笔记：华为 AI 方向机考练习题的知识卡，和两个 AI 应用学习项目。">
+<link rel="stylesheet" href="../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../q1/index.html">机考练习</a><a href="../ai-apps/index.html" class="on">项目实作</a></nav>
+    <form class="search-box" action="../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../ai-apps/index.html">概览</a><a href="../ai-apps/experiments.html" class="on">实验结果</a><a href="../ai-apps/diagnosis.html">排查过程</a><a href="../ai-apps/levels.html">关卡目录</a></div></nav>
+</header>
+<main class="wrap">
+<nav class="crumbs"><a href="index.html">项目实作</a><span>/</span><b>实验结果</b></nav>
+<h1>实验结果</h1>
+<p class="muted">每格第二行是 95% 区间（Wilson 区间）。题数少，区间宽，相近的两个数分不出高下。</p>
+<h2>项目 A：财报问答</h2>
+<h3>50 道题，六种配置</h3>
+<div class="table-wrap"><table><thead><tr><th>配置</th><th>判对</th><th>拒答</th><th>证据页进前 5</th></tr></thead>
+<tbody><tr><td>闭卷基线</td><td><span style="white-space:nowrap">18/50（36%）</span><br><span class="muted" style="white-space:nowrap">24.1%–49.9%</span></td><td><span style="white-space:nowrap">19/50（38%）</span><br><span class="muted" style="white-space:nowrap">25.9%–51.8%</span></td><td>—</td></tr>
+<tr><td>向量检索</td><td><span style="white-space:nowrap">17/50（34%）</span><br><span class="muted" style="white-space:nowrap">22.4%–47.8%</span></td><td><span style="white-space:nowrap">18/50（36%）</span><br><span class="muted" style="white-space:nowrap">24.1%–49.9%</span></td><td><span style="white-space:nowrap">20/50（40%）</span><br><span class="muted" style="white-space:nowrap">27.6%–53.8%</span></td></tr>
+<tr><td>向量 + BM25</td><td><span style="white-space:nowrap">13/50（26%）</span><br><span class="muted" style="white-space:nowrap">15.9%–39.6%</span></td><td><span style="white-space:nowrap">21/50（42%）</span><br><span class="muted" style="white-space:nowrap">29.4%–55.8%</span></td><td><span style="white-space:nowrap">12/50（24%）</span><br><span class="muted" style="white-space:nowrap">14.3%–37.4%</span></td></tr>
+<tr><td>向量 + BM25 + 重排序</td><td><span style="white-space:nowrap">16/50（32%）</span><br><span class="muted" style="white-space:nowrap">20.8%–45.8%</span></td><td><span style="white-space:nowrap">16/50（32%）</span><br><span class="muted" style="white-space:nowrap">20.8%–45.8%</span></td><td><span style="white-space:nowrap">14/50（28%）</span><br><span class="muted" style="white-space:nowrap">17.5%–41.7%</span></td></tr>
+<tr><td>向量 + BM25 + 重排序 + 过滤</td><td><span style="white-space:nowrap">19/50（38%）</span><br><span class="muted" style="white-space:nowrap">25.9%–51.8%</span></td><td><span style="white-space:nowrap">19/50（38%）</span><br><span class="muted" style="white-space:nowrap">25.9%–51.8%</span></td><td><span style="white-space:nowrap">19/50（38%）</span><br><span class="muted" style="white-space:nowrap">25.9%–51.8%</span></td></tr>
+<tr><td>向量 + BM25 + 重排序（问句首句，RRF 前 30）</td><td><span style="white-space:nowrap">15/50（30%）</span><br><span class="muted" style="white-space:nowrap">19.1%–43.8%</span></td><td><span style="white-space:nowrap">18/50（36%）</span><br><span class="muted" style="white-space:nowrap">24.1%–49.9%</span></td><td><span style="white-space:nowrap">21/50（42%）</span><br><span class="muted" style="white-space:nowrap">29.4%–55.8%</span></td></tr></tbody></table></div>
+<p class="muted">判对和拒答由模型判分。另请第二个模型盲评复核，在 300 个配对上和原判分一致 219 个（73%）。闭卷基线是不给任何财报内容直接问模型。</p>
+<h3>25 道报告题，改切块长度和取回段数</h3>
+<div class="table-wrap"><table><thead><tr><th>配置</th><th>判对</th><th>拒答</th><th>证据页进前 5</th><th>证据页进前 10</th></tr></thead>
+<tbody><tr><td>400/50 · 原文 · 后筛 · 5 段</td><td><span style="white-space:nowrap">7/25（28%）</span><br><span class="muted" style="white-space:nowrap">14.3%–47.6%</span></td><td><span style="white-space:nowrap">10/25（40%）</span><br><span class="muted" style="white-space:nowrap">23.4%–59.3%</span></td><td><span style="white-space:nowrap">8/25（32%）</span><br><span class="muted" style="white-space:nowrap">17.2%–51.6%</span></td><td><span style="white-space:nowrap">8/25（32%）</span><br><span class="muted" style="white-space:nowrap">17.2%–51.6%</span></td></tr>
+<tr><td>600/80 · 原文 · 后筛 · 15 段</td><td><span style="white-space:nowrap">14/25（56%）</span><br><span class="muted" style="white-space:nowrap">37.1%–73.3%</span></td><td><span style="white-space:nowrap">6/25（24%）</span><br><span class="muted" style="white-space:nowrap">11.5%–43.4%</span></td><td><span style="white-space:nowrap">10/25（40%）</span><br><span class="muted" style="white-space:nowrap">23.4%–59.3%</span></td><td><span style="white-space:nowrap">17/25（68%）</span><br><span class="muted" style="white-space:nowrap">48.4%–82.8%</span></td></tr></tbody></table></div>
+<p class="muted">判对率差值的配对重抽 95% 区间：12% 到 48%。</p>
+<h2>项目 B：SQL Agent</h2>
+<h3>40 道调参题</h3>
+<div class="table-wrap"><table><thead><tr><th>配置</th><th>执行正确</th></tr></thead>
+<tbody><tr><td>基线（一次生成）</td><td><span style="white-space:nowrap">11/40（27.5%）</span><br><span class="muted" style="white-space:nowrap">16.1%–42.8%</span></td></tr>
+<tr><td>Agent 10 步</td><td><span style="white-space:nowrap">9/40（22.5%）</span><br><span class="muted" style="white-space:nowrap">12.3%–37.5%</span></td></tr>
+<tr><td>Agent 15 步</td><td><span style="white-space:nowrap">8/40（20%）</span><br><span class="muted" style="white-space:nowrap">10.5%–34.8%</span></td></tr>
+<tr><td>基线，统一返回列要求</td><td><span style="white-space:nowrap">14/40（35%）</span><br><span class="muted" style="white-space:nowrap">22.1%–50.5%</span></td></tr>
+<tr><td>Agent 10 步，加 submit_sql</td><td><span style="white-space:nowrap">19/40（47.5%）</span><br><span class="muted" style="white-space:nowrap">32.9%–62.5%</span></td></tr></tbody></table></div>
+<p class="muted">前三行是修改前。后两行统一了返回列的要求，并给 Agent 加了提交答案的工具。</p>
+<h3>80 道报告题</h3>
+<div class="table-wrap"><table><thead><tr><th></th><th>基线（一次生成）</th><th>Agent</th></tr></thead>
+<tbody><tr><td>全部 80 题</td><td><span style="white-space:nowrap">30/80（37.5%）</span><br><span class="muted" style="white-space:nowrap">27.7%–48.5%</span></td><td><span style="white-space:nowrap">41/80（51.3%）</span><br><span class="muted" style="white-space:nowrap">40.5%–61.9%</span></td></tr>
+<tr><td>简单</td><td><span style="white-space:nowrap">2/5（40%）</span><br><span class="muted" style="white-space:nowrap">11.8%–76.9%</span></td><td><span style="white-space:nowrap">3/5（60%）</span><br><span class="muted" style="white-space:nowrap">23.1%–88.2%</span></td></tr>
+<tr><td>中等</td><td><span style="white-space:nowrap">9/21（42.9%）</span><br><span class="muted" style="white-space:nowrap">24.5%–63.5%</span></td><td><span style="white-space:nowrap">15/21（71.4%）</span><br><span class="muted" style="white-space:nowrap">50%–86.2%</span></td></tr>
+<tr><td>困难</td><td><span style="white-space:nowrap">19/54（35.2%）</span><br><span class="muted" style="white-space:nowrap">23.8%–48.5%</span></td><td><span style="white-space:nowrap">23/54（42.6%）</span><br><span class="muted" style="white-space:nowrap">30.3%–55.8%</span></td></tr></tbody></table></div>
+<p>差 13.7%，配对重抽 95% 区间 0% 到 27.5%。下限是 0，不能说 Agent 确定更好。</p>
+<div class="table-wrap"><table><thead><tr><th></th><th>Agent 对</th><th>Agent 错</th></tr></thead>
+<tbody><tr><td>基线对</td><td>19</td><td>11</td></tr>
+<tr><td>基线错</td><td>22</td><td>28</td></tr></tbody></table></div>
+<p class="muted">有 11 道题基线做对、Agent 做错。Agent 平均每题调用模型 8.5 次，费用是基线的 14.7 倍；7 道题步数用完后退回基线答案。</p>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../assets/app.js"></script>
+
+
+</body>
+</html>

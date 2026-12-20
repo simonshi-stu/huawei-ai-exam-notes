@@ -18,16 +18,25 @@
       <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
     </form>
   </div>
-  <nav class="subnav"><div class="wrap"><a href="../ai-apps/index.html" class="on">项目列表</a></div></nav>
+  <nav class="subnav"><div class="wrap"><a href="../ai-apps/index.html" class="on">概览</a><a href="../ai-apps/experiments.html">实验结果</a><a href="../ai-apps/diagnosis.html">排查过程</a><a href="../ai-apps/levels.html">关卡目录</a></div></nav>
 </header>
 <main class="wrap">
 <nav class="crumbs"><a href="index.html">项目实作</a></nav>
 <h1>项目实作</h1>
-<p class="muted">两个自己动手写的 AI 应用。课程网站带着一关一关完成，在本机运行。</p><ul class="card-grid"><li class="tile"><div class="tile-static">
+<p class="muted">两个自己动手写的 AI 应用。课程一共 85 关，在本机一关一关完成；这里放真实数据上的评测结果和排查过程。</p>
+<ul class="card-grid"><li class="tile"><div class="tile-static">
       <b>FinRAG：财报问答</b><span class="desc">读上市公司财报 PDF，回答带出处的问题。从切块、检索、重排到评测，自己一步步写出来。</span>
       <span class="count">RAG · 检索 · 评测</span></div></li><li class="tile"><div class="tile-static">
-      <b>SQL Agent：用中文问数据库</b><span class="desc">把中文问题变成 SQL 去查库，出错会看报错自己改。包括表结构检索、执行、纠错和评测。</span>
+      <b>SQL Agent：用自然语言问数据库</b><span class="desc">把问题变成 SQL 去查库，出错会看报错自己改。包括表结构查询、只读执行、纠错和评测。</span>
       <span class="count">Text-to-SQL · Agent · 评测</span></div></li></ul>
+<h2>主要结果</h2>
+<ul><li>项目 A，25 道报告题：取回段数从 5 加到 15 后，模型判对从 7/25（28%，区间 14.3–47.6%） 到 14/25（56%，区间 37.1–73.3%）；证据页进前 10 的题从 8 道变成 17 道。</li><li>项目 B，80 道报告题：基线执行正确 30/80（37.5%，区间 27.7–48.5%），Agent 41/80（51.25%，区间 40.5–61.9%）；差 13.75 个百分点，配对重抽 95% 区间 0 到 27.5 个百分点。</li><li>项目 B 的代价：Agent 每题费用是基线的 14.7 倍（metrics.json 的费用，缓存命中按全价计）。</li></ul>
+<p class="muted">评测是抽样做的，报告题只跑一次。项目 B 的差值区间下限是 0，这个差距还不能算确定。</p>
+<p><a href="experiments.html">看全部实验数字</a> · <a href="diagnosis.html">看 11 个排查案例</a> · <a href="levels.html">看关卡目录</a></p>
+<h2>题目长什么样</h2>
+<ul><li><span class="muted">FinanceBench（PatronusAI，CC BY-NC 4.0）</span><br>Does Corning have positive working capital based on FY2022 data? If working capital is not a useful or relevant metric for this company, then please state that and explain why.
+      <a href="https://huggingface.co/datasets/PatronusAI/financebench" rel="noopener" target="_blank">数据集</a></li><li><span class="muted">BIRD Mini-Dev（CC BY-SA 4.0）</span><br>Among schools with a school-level SAT excellence rate above 0.3, what is the highest ages-5-17 free-meal eligibility rate?
+      <a href="https://huggingface.co/datasets/birdsql/bird_mini_dev" rel="noopener" target="_blank">数据集</a></li></ul>
 </main>
 <footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
 <script src="../assets/app.js"></script>

@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>关卡目录 · AI 学习站</title>
+<meta name="description" content="个人 AI 学习笔记：华为 AI 方向机考练习题的知识卡，和两个 AI 应用学习项目。">
+<link rel="stylesheet" href="../assets/katex/katex.min.css">
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+</head>
+<body data-root="../">
+<header class="top">
+  <div class="wrap top-row">
+    <a class="brand" href="../index.html">AI 学习站</a>
+    <nav class="sections"><a href="../q1/index.html">机考练习</a><a href="../ai-apps/index.html" class="on">项目实作</a></nav>
+    <form class="search-box" action="../search.html" method="get" role="search">
+      <input type="search" name="q" placeholder="搜索卡片、标签" aria-label="搜索">
+    </form>
+  </div>
+  <nav class="subnav"><div class="wrap"><a href="../ai-apps/index.html">概览</a><a href="../ai-apps/experiments.html">实验结果</a><a href="../ai-apps/diagnosis.html">排查过程</a><a href="../ai-apps/levels.html" class="on">关卡目录</a></div></nav>
+</header>
+<main class="wrap">
+<nav class="crumbs"><a href="index.html">项目实作</a><span>/</span><b>关卡目录</b></nav>
+<h1>关卡目录</h1>
+<p class="muted">共 85 关，每关一句话。完整的练习、测试和回放在本机的课程站里。</p>
+<h3>0 准备章</h3>
+<div class="table-wrap"><table><thead><tr><th>关</th><th>标题</th><th>形式</th><th>一句话</th></tr></thead>
+<tbody><tr><td>0-1</td><td>环境和密钥</td><td>阅读</td><td>模型密钥放在 .env 里，这个文件留在本机，不进入 Git。</td></tr>
+<tr><td>0-2</td><td>第一次调用模型</td><td>填空</td><td>一次模型调用把对话写成 messages 列表，每条消息带一个角色。</td></tr>
+<tr><td>0-3</td><td>token 和上下文窗口</td><td>填空</td><td>模型按 token 计量文字，上下文窗口是一次能读的 token 上限。</td></tr>
+<tr><td>0-4</td><td>温度</td><td>阅读</td><td>温度控制输出的随机程度，0 表示每次都选最可能的词。</td></tr>
+<tr><td>0-5</td><td>让模型输出 JSON</td><td>改错</td><td>让模型输出 JSON 后，代码要先把 JSON 取出来再解析。</td></tr>
+<tr><td>0-6</td><td>缓存一次调用</td><td>填空</td><td>缓存键由模型名、消息、工具和参数一起算出，任何一项不同就是新请求。</td></tr></tbody></table></div>
+<h3>A1 基线</h3>
+<div class="table-wrap"><table><thead><tr><th>关</th><th>标题</th><th>形式</th><th>一句话</th></tr></thead>
+<tbody><tr><td>A1-1</td><td>读懂题目文件</td><td>阅读</td><td>题目文件每行是一道题，证据页码从 0 开始，显示给人看时要加 1。</td></tr>
+<tr><td>A1-2</td><td>不检索直接问</td><td>填空</td><td>闭卷问答不查资料，模型没有证据可依；答案可以很流畅，数字却可能是编的。</td></tr>
+<tr><td>A1-3</td><td>第一个评测循环</td><td>写代码</td><td>先固定题目和回答函数，逐题比较标准答案，得到可以复现的基线准确率。</td></tr></tbody></table></div>
+<h3>A2 解析和切块</h3>
+<div class="table-wrap"><table><thead><tr><th>关</th><th>标题</th><th>形式</th><th>一句话</th></tr></thead>
+<tbody><tr><td>A2-1</td><td>取出一页文字</td><td>填空</td><td>PDF 解析器逐页读出文字，每页同时保存文档名、0 基页码和文本。</td></tr>
+<tr><td>A2-2</td><td>按固定长度切块</td><td>写代码</td><td>固定长度切块每块最多 size 个字符，最后一块不足长度也保留。</td></tr>
+<tr><td>A2-3</td><td>加重叠</td><td>改错</td><td>相邻块保留 overlap 个共同字符，下一块从 size-overlap 的位置开始。</td></tr>
+<tr><td>A2-4</td><td>给块挂元数据</td><td>填空</td><td>每个文本块都带上文档名、公司、年份、页码和原文，检索后能回到出处。</td></tr></tbody></table></div>
+<h3>A3 向量检索</h3>
+<div class="table-wrap"><table><thead><tr><th>关</th><th>标题</th><th>形式</th><th>一句话</th></tr></thead>
+<tbody><tr><td>A3-1</td><td>一句话变成向量</td><td>阅读</td><td>向量模型把一句话变成一串数字，每一维都没有单独含义。</td></tr>
+<tr><td>A3-2</td><td>余弦相似度</td><td>写代码</td><td>余弦相似度衡量两个向量的方向有多接近，1 表示方向相同，0 表示无关。</td></tr>
+<tr><td>A3-3</td><td>取前 k 个</td><td>填空</td><td>问题和段落都变成单位向量后，用点积打分，再从高到低取前 k 个。</td></tr>
+<tr><td>A3-4</td><td>命中率</td><td>写代码</td><td>hit@k 检查前 k 个结果里有没有任意一个标准证据页。</td></tr>
+<tr><td>A3-5</td><td>MRR</td><td>填空</td><td>MRR 看每题第一个正确结果排第几，再对倒数取平均。</td></tr>
+<tr><td>A3-6</td><td>实验：第一版检索</td><td>实验</td><td>在真实年报上跑第一版向量检索，看 hit@k 和 MRR 掉在哪里。</td></tr></tbody></table></div>
+<h3>A4 生成和判分</h3>
+<div class="table-wrap"><table><thead><tr><th>关</th><th>标题</th><th>形式</th><th>一句话</th></tr></thead>
+<tbody><tr><td>A4-1</td><td>拼提示词</td><td>填空</td><td>把检索段落放在问题前面，让模型先读证据再回答。</td></tr>
+<tr><td>A4-2</td><td>引用格式</td><td>写代码</td><td>从回答中解析文档名和页码，并去掉不存在的引用。</td></tr>
+<tr><td>A4-3</td><td>找不到就拒答</td><td>改错</td><td>资料没有答案时，让模型明确拒答，不要凭记忆补数字。</td></tr>
+<tr><td>A4-4</td><td>判分员</td><td>填空</td><td>让另一次模型调用判断答案正确、错误或拒答，并允许数值写法不同。</td></tr>
+<tr><td>A4-5</td><td>人工核对判分员</td><td>实验</td><td>在夹具上跑生成和判分，再用人工标签逐题核对判分员。</td></tr>
+<tr><td>A4-6</td><td>第一版问答流程</td><td>写代码</td><td>把检索、提示词、模型调用和引用解析串成一次完整的问答。</td></tr></tbody></table></div>
+<h3>A5 混合检索</h3>
+<div class="table-wrap"><table><thead><tr><th>关</th><th>标题</th><th>形式</th><th>一句话</th></tr></thead>
+<tbody><tr><td>A5-1</td><td>分词和词频</td><td>填空</td><td>把文字转成小写词列表，拆掉标点并保留数字。</td></tr>
+<tr><td>A5-2</td><td>BM25 打分</td><td>阅读</td><td>BM25 用词频、罕见程度和段落长度给段落打分。</td></tr>
+<tr><td>A5-3</td><td>RRF 融合</td><td>写代码</td><td>RRF 把多路排名按 1/(k+rank) 相加，得到一份融合排名。</td></tr>
+<tr><td>A5-4</td><td>实验：加上 BM25</td><td>实验</td><td>比较向量检索、BM25 和 RRF，看加上关键词检索之后指标是变好还是变差。</td></tr></tbody></table></div>
+<h3>A6 重排序</h3>
+<div class="table-wrap"><table><thead><tr><th>关</th><th>标题</th><th>形式</th><th>一句话</th></tr></thead>
+<tbody><tr><td>A6-1</td><td>重排序打分</td><td>阅读</td><td>重排序把问题和候选段落放在一起打分，通常比单独编码更细致。</td></tr>
+<tr><td>A6-2</td><td>先粗取再精排</td><td>填空</td><td>用交叉编码器给粗取结果重新打分，只保留前 top_n 个。</td></tr>
+<tr><td>A6-3</td><td>实验：精排前后的名次</td><td>实验</td><td>比较粗取结果和重排序之后的 hit@k 与 MRR，看精排有没有把证据排到前面。</td></tr></tbody></table></div>
+<h3>A7 过滤和表格</h3>
+<div class="table-wrap"><table><thead><tr><th>关</th><th>标题</th><th>形式</th><th>一句话</th></tr></thead>
+<tbody><tr><td>A7-1</td><td>提取公司和年份</td><td>填空</td><td>让模型从问题里抽出公司代号和四位年份，组成过滤条件。</td></tr>
+<tr><td>A7-2</td><td>按元数据过滤</td><td>写代码</td><td>用公司和年份筛掉不相关的检索结果，再重新编号。</td></tr>
+<tr><td>A7-3</td><td>表格转成文字</td><td>填空</td><td>把表格的每一行写成一句带表头的文字，数字才有含义；表格外的单位说明要另外补。</td></tr>
+<tr><td>A7-4</td><td>实验：检索错还是生成错</td><td>实验</td><td>先看证据页有没有取对，再看答案对不对，把失败分到检索或生成。</td></tr>
+<tr><td>A7-5</td><td>完整流程</td><td>填空</td><td>给问答流程加上三个开关：按元数据过滤、BM25 融合、重排序。</td></tr></tbody></table></div>
+<h3>A8 多轮和服务</h3>
+<div class="table-wrap"><table><thead><tr><th>关</th><th>标题</th><th>形式</th><th>一句话</th></tr></thead>
+<tbody><tr><td>A8-1</td><td>改写追问</td><td>填空</td><td>让模型结合对话历史，把追问改写成一句完整的问题，再去检索。</td></tr>
+<tr><td>A8-2</td><td>截断对话历史</td><td>写代码</td><td>只把最近几轮对话发给模型，更早的轮次直接丢掉，没有让模型做摘要。</td></tr>
+<tr><td>A8-3</td><td>问答接口</td><td>填空</td><td>装饰器把 ask 登记成 /ask 路由，路由把请求体里的问题和历史交给 answer，再把带引用的回答原样返回。</td></tr>
+<tr><td>A8-4</td><td>实验：失败分析报告</td><td>实验</td><td>把 10 个失败例子归到最早出错的那一步，报告里最多的那一类先改。</td></tr></tbody></table></div>
+<h3>A9 排查检索和回答效果</h3>
+<div class="table-wrap"><table><thead><tr><th>关</th><th>标题</th><th>形式</th><th>一句话</th></tr></thead>
+<tbody><tr><td>A9-1</td><td>加了 BM25，证据去哪了</td><td>写代码</td><td>把第一名和证据块的分数拆到每个查询词，看谁在给错误段落加分。</td></tr>
+<tr><td>A9-2</td><td>页码有没有对齐</td><td>写代码</td><td>先固定检索结果，只把标准页分别前移和后移一页，看看命中会不会集中在相邻页。</td></tr>
+<tr><td>A9-3</td><td>谁把证据页挤出前五</td><td>写代码</td><td>先保留每道题的第一处证据名次，再把进入前五和跌出前五的题分开数。</td></tr>
+<tr><td>A9-4</td><td>证据页找到了，回答为什么还会错</td><td>写代码</td><td>把每道题的证据页命中情况和判分标签放在一起，再决定先查哪一步。</td></tr>
+<tr><td>A9-5</td><td>两个判分者分歧在哪</td><td>写代码</td><td>一致率是双方标签相同的题数除以双方都已判的题数。</td></tr>
+<tr><td>A9-6</td><td>实验：一次只改一项检索设置</td><td>实验</td><td>固定题目和其余设置，每次改一项，把提高和下降的结果都留在实验表。</td></tr></tbody></table></div>
+<h3>B1 基线</h3>
+<div class="table-wrap"><table><thead><tr><th>关</th><th>标题</th><th>形式</th><th>一句话</th></tr></thead>
+<tbody><tr><td>B1-1</td><td>看一个数据库</td><td>阅读</td><td>主键唯一标识一行，外键指向另一张表，连接表时沿着外键走。</td></tr>
+<tr><td>B1-2</td><td>表结构写进提示词</td><td>填空</td><td>把建表语句发给模型，它就知道表名、字段、类型和主外键。</td></tr>
+<tr><td>B1-3</td><td>从回答里取出 SQL</td><td>改错</td><td>模型常把 SQL 放进代码块，执行前要取出里面的 SQL。</td></tr>
+<tr><td>B1-4</td><td>执行正确率</td><td>写代码</td><td>比较查询结果时忽略列名和行顺序，同时保留重复行的数量。</td></tr></tbody></table></div>
+<h3>B2 只读执行器</h3>
+<div class="table-wrap"><table><thead><tr><th>关</th><th>标题</th><th>形式</th><th>一句话</th></tr></thead>
+<tbody><tr><td>B2-1</td><td>只读连接</td><td>填空</td><td>只读连接允许查询现有数据库，并让 SQLite 拒绝写入。</td></tr>
+<tr><td>B2-2</td><td>只放行查询</td><td>写代码</td><td>解析 SQL 后只放行一条查询，避免把模型输出当成可信代码。</td></tr>
+<tr><td>B2-3</td><td>超时</td><td>填空</td><td>进度回调定期检查时间，查询超时就让 SQLite 中断执行。</td></tr>
+<tr><td>B2-4</td><td>截断结果</td><td>写代码</td><td>截断保留前几行，同时记录截断前的总行数。</td></tr></tbody></table></div>
+<h3>B3 手写循环</h3>
+<div class="table-wrap"><table><thead><tr><th>关</th><th>标题</th><th>形式</th><th>一句话</th></tr></thead>
+<tbody><tr><td>B3-1</td><td>工具说明怎么写</td><td>填空</td><td>工具说明告诉模型工具的用途和参数格式。</td></tr>
+<tr><td>B3-2</td><td>读懂一次工具调用</td><td>阅读</td><td>模型返回调用请求，程序执行工具并把结果交还模型。</td></tr>
+<tr><td>B3-3</td><td>执行并回传</td><td>填空</td><td>执行模型请求的工具，把结果和原编号交还模型。</td></tr>
+<tr><td>B3-4</td><td>写成循环</td><td>写代码</td><td>用 run_sql 探索，用 submit_sql 交卷。只有交卷成功才提前结束。</td></tr>
+<tr><td>B3-5</td><td>加第二个工具</td><td>填空</td><td>查看真实表结构，能减少模型猜错字段名的机会。</td></tr></tbody></table></div>
+<h3>B4 自修和控制</h3>
+<div class="table-wrap"><table><thead><tr><th>关</th><th>标题</th><th>形式</th><th>一句话</th></tr></thead>
+<tbody><tr><td>B4-1</td><td>报错交还模型</td><td>改错</td><td>查询失败时保留具体错误，让模型有机会修正。</td></tr>
+<tr><td>B4-2</td><td>空结果时查取值</td><td>填空</td><td>查字段的实际取值，帮助确认筛选条件是否写对。</td></tr>
+<tr><td>B4-3</td><td>重复检测</td><td>填空</td><td>检查工具名和参数，识别之前发过的相同请求。</td></tr>
+<tr><td>B4-4</td><td>步数上限</td><td>填空</td><td>步数耗尽时保留最后一次成功查询的结果。</td></tr>
+<tr><td>B4-5</td><td>悄悄错</td><td>实验</td><td>查询能执行成功，也可能因为连表重复计数而算错。</td></tr></tbody></table></div>
+<h3>B5 轨迹和归类</h3>
+<div class="table-wrap"><table><thead><tr><th>关</th><th>标题</th><th>形式</th><th>一句话</th></tr></thead>
+<tbody><tr><td>B5-1</td><td>记录一步</td><td>填空</td><td>每一步记下步号、类型、名称、输入、输出、耗时和 token 用量，写成一行 JSON。</td></tr>
+<tr><td>B5-2</td><td>统计花费</td><td>写代码</td><td>分别累计输入和输出 token，再按各自单价估算花费。</td></tr>
+<tr><td>B5-3</td><td>错题归类</td><td>实验</td><td>把错题按原因归类，优先调查数量多的错误。</td></tr></tbody></table></div>
+<h3>B6 记忆</h3>
+<div class="table-wrap"><table><thead><tr><th>关</th><th>标题</th><th>形式</th><th>一句话</th></tr></thead>
+<tbody><tr><td>B6-1</td><td>按预算裁剪消息</td><td>填空</td><td>在输入预算内保留系统消息和最近的完整对话轮次。</td></tr>
+<tr><td>B6-2</td><td>旧步骤压成摘要</td><td>填空</td><td>超预算才把旧查询结果换成一行摘要，保留执行的 SQL、行数或错误。</td></tr>
+<tr><td>B6-3</td><td>检索相似示例</td><td>填空</td><td>用向量比较新问题与已验证示例，取出相似的 SQL。</td></tr>
+<tr><td>B6-4</td><td>写入规则</td><td>写代码</td><td>示例只有执行成功且经人工确认后才能进入示例库。</td></tr>
+<tr><td>B6-5</td><td>泄漏实验</td><td>实验</td><td>比较干净示例库和混入评测答案的示例库，观察泄漏。</td></tr></tbody></table></div>
+<h3>B7 MCP</h3>
+<div class="table-wrap"><table><thead><tr><th>关</th><th>标题</th><th>形式</th><th>一句话</th></tr></thead>
+<tbody><tr><td>B7-1</td><td>一个工具的服务</td><td>填空</td><td>MCP 服务把工具说明和调用结果通过统一协议交给客户端。</td></tr>
+<tr><td>B7-2</td><td>接上全部工具</td><td>写代码</td><td>把不同工具分发到已有实现，统一转换结果。</td></tr>
+<tr><td>B7-3</td><td>外部客户端接入</td><td>实验</td><td>客户端通过标准输入输出启动服务，列出并调用工具。</td></tr></tbody></table></div>
+<h3>B8 报告</h3>
+<div class="table-wrap"><table><thead><tr><th>关</th><th>标题</th><th>形式</th><th>一句话</th></tr></thead>
+<tbody><tr><td>B8-1</td><td>调参题和报告题分开</td><td>阅读</td><td>用调参题选择配置，用独立报告题估计最终效果。</td></tr>
+<tr><td>B8-2</td><td>对比实验</td><td>实验</td><td>一次只改一个变量，在同一批报告题上比较基线和 Agent。</td></tr>
+<tr><td>B8-3</td><td>写报告</td><td>实验</td><td>报告写清实验条件、指标、代价和限制，数字来自同一次运行。</td></tr>
+<tr><td>B8-4</td><td>选做：框架版本</td><td>阅读</td><td>手写循环便于理解步骤，图框架适合组织复杂状态和分支。</td></tr></tbody></table></div>
+<h3>B9 排查 Agent 效果</h3>
+<div class="table-wrap"><table><thead><tr><th>关</th><th>标题</th><th>形式</th><th>一句话</th></tr></thead>
+<tbody><tr><td>B9-1</td><td>Agent 为什么 0/20</td><td>写代码</td><td>读一条轨迹里每次请求实际发给模型的 token 数，找出消息第一次变少的那一步，再看那一步丢了什么。</td></tr>
+<tr><td>B9-2</td><td>重复调用被拒之后</td><td>写代码</td><td>数出轨迹里重复的工具调用，再数被拒之后模型为了拿同样的信息绕了几步。</td></tr>
+<tr><td>B9-3</td><td>交上去的不是答案</td><td>写代码</td><td>把错题按交上去的 SQL 分成空 SQL、能执行但列数不对、能执行但逻辑不对三类，每一类对应一处要改的地方。</td></tr>
+<tr><td>B9-4</td><td>多花的步数值不值</td><td>写代码</td><td>把两组在同一批题上的对错排成交叉表，再算每多对一题多花多少钱，然后才谈“更好”。</td></tr>
+<tr><td>B9-5</td><td>实验：不发请求复现修复前后</td><td>实验</td><td>用已有运行的轨迹和逐题 SQL，复算修复前后的几组数字，写进实验表，并写清哪些改动叠在了一起。</td></tr></tbody></table></div>
+</main>
+<footer class="foot"><div class="wrap">讲解内容为个人学习笔记，采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" rel="license noopener" target="_blank">CC BY-NC-SA 4.0</a> 许可（署名 simonshi-stu）；网站代码采用 MIT 许可。</div></footer>
+<script src="../assets/app.js"></script>
+
+
+</body>
+</html>
