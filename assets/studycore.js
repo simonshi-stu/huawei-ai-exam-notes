@@ -116,8 +116,33 @@
     return FILTER_KEYS.filter(function (k) { return f[k]; }).map(function (k) { return k + '=' + encodeURIComponent(f[k]); }).join('&');
   }
 
+  // 历史里「不是确定答对」的记录：分别数答错、侥幸对、不会各几次，并给出最近一次是哪种
+  // 返回 { wrong, lucky, skip, total, last }；last 为 null 表示从没出过错
+  var MISS = ['wrong', 'lucky', 'skip'];
+  function pastMisses(s, key) {
+    var out = { wrong: 0, lucky: 0, skip: 0, total: 0, last: null };
+    var rec = s && s.q && s.q[key];
+    (rec && rec.h || []).forEach(function (e) {
+      if (MISS.indexOf(e.r) < 0) return;
+      out[e.r]++; out.total++; out.last = e.r;
+    });
+    return out;
+  }
+  // 题目上的状态标签文字（答题前显示，不含任何选项字母）。agoText 是「多久前」的文字，由调用方给出。
+  // 没做过返回空串。
+  function statusText(s, key, agoText) {
+    var st = status(s, key);
+    if (st === 'todo') return '';
+    if (st === 'wrong' || st === 'lucky' || st === 'skip') return '上次 ' + agoText + '：' + LABEL[st];
+    var m = pastMisses(s, key);
+    if (st === 'review') return '复习中' + (m.last ? ' · 之前' + LABEL[m.last] : '');
+    if (!m.total) return '已掌握';
+    return '已掌握 · 之前' + MISS.filter(function (r) { return m[r]; }).map(function (r) { return LABEL[r] + ' ' + m[r] + ' 次'; }).join('、');
+  }
+
   return {
     LABEL: LABEL, ORDER: ORDER, status: status, needsReview: needsReview, lastCorrect: lastCorrect,
+    pastMisses: pastMisses, statusText: statusText,
     rng: rng, pickRandom: pickRandom, pickSameCard: pickSameCard,
     filterQs: filterQs, sortQs: sortQs, lastT: lastT, FILTER_KEYS: FILTER_KEYS, filterFromParams: filterFromParams, filterToQuery: filterToQuery,
   };

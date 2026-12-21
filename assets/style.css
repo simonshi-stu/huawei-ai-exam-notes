@@ -420,7 +420,8 @@ main.wide { max-width: 1280px; }
 .qr-st.st-mastered { background: var(--ok-soft); color: var(--ok); }
 .qr-st.st-wrong { border: 1.5px dashed var(--bad); color: var(--bad); }
 .qr-st.st-lucky, .qr-st.st-review { background: var(--ok-soft); color: var(--ok); }
-.qr-st.st-lucky::after, .qr-st.st-review::after { content: ""; position: absolute; right: -2px; top: -2px; width: 8px; height: 8px; border-radius: 50%; background: var(--sun); border: 1.5px solid #fff; }
+.qr-st.st-lucky::after { content: ""; position: absolute; right: -2px; top: -2px; width: 8px; height: 8px; border-radius: 50%; background: var(--sun); border: 1.5px solid #fff; }
+.qr-st.st-review { border: 1.5px dashed var(--ok); }
 .qr-st.st-skip { background: #e2e8f0; color: var(--bad); }
 .rt-ok { color: var(--ok); } .rt-lucky { color: var(--warn); } .rt-wrong { color: var(--bad); } .rt-skip { color: var(--skip); }
 .qrows-static { list-style: none; padding: 0; }
@@ -470,7 +471,9 @@ a.cell:hover { text-decoration: none; filter: brightness(.96); }
 .cell.st-mastered { background: var(--ok-soft); color: var(--ok); border-color: var(--ok-line); }
 .cell.st-wrong { background: #fff; color: var(--bad); border: 1.5px dashed var(--bad); }
 .cell.st-lucky, .cell.st-review { background: var(--ok-soft); color: var(--ok); border-color: var(--ok-line); }
-.cell.st-lucky::after, .cell.st-review::after { content: ""; position: absolute; right: -3px; top: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--sun); border: 1.5px solid #fff; }
+.cell.st-lucky::after { content: ""; position: absolute; right: -3px; top: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--sun); border: 1.5px solid #fff; }
+/* 复习中：绿色虚线边框、没有黄点，和「答对没把握」（实线加黄点）分开 */
+.cell.st-review { border: 1.5px dashed var(--ok); }
 .cell.st-skip { background: #e2e8f0; color: var(--bad); }
 .cell.cur { box-shadow: 0 0 0 2.5px #3b82f6; }
 .ap-legend { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .78rem; color: var(--muted); }
@@ -478,6 +481,14 @@ a.cell:hover { text-decoration: none; filter: brightness(.96); }
 .ap-legend .cell { width: 16px; height: 16px; border-radius: 5px; font-size: .6rem; }
 .ap-legend .cell::after { width: 6px !important; height: 6px !important; right: -2px !important; top: -2px !important; border-width: 1px !important; }
 .ap p { margin: 6px 0 0; font-size: .92rem; }
+/* 面板顶部「本场 / 本题单」切换，和本题单视图的翻页 */
+.ap-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 10px 0 2px; padding: 4px; background: #f1f5f9; border-radius: 12px; }
+.ap-tabs button { font: inherit; font-size: .88rem; font-weight: 600; border: 0; background: transparent; padding: 4px 0; border-radius: 9px; cursor: pointer; color: var(--muted); }
+.ap-tabs button[aria-selected="true"] { background: #fff; color: var(--accent-2); box-shadow: 0 1px 3px rgba(15,23,42,.12); }
+.ap .qz-progress { margin: 0 0 10px; }
+.ap-page { display: block; width: 100%; margin: 6px 0; font: inherit; font-size: .84rem; font-weight: 600; padding: 4px 0; border-radius: 10px; border: 1.5px solid var(--accent-line); background: #fff; color: var(--accent-2); cursor: pointer; }
+.ap-page:disabled { border-color: var(--line); color: #cbd5e1; cursor: default; }
+.ap .ap-range { margin: 0; font-size: .78rem; color: var(--muted); text-align: center; }
 .qz-go { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 .qz-go-main { display: flex; flex-wrap: wrap; gap: 8px; }
 .qz-go kbd { font-size: .72rem; }
@@ -513,6 +524,7 @@ a.cell:hover { text-decoration: none; filter: brightness(.96); }
   .qrow { grid-template-columns: 26px minmax(0, 1fr); }
   .qrow .qr-text, .qrow .qr-card { grid-column: 2; }
   .qrow-head { display: none; }
+  .qz-side { order: 0; }
 }
 
 /* 题库：没导入时的说明、线上索引更新提示、题库页 */

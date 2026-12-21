@@ -92,25 +92,76 @@ window.QBank.ready.then(function (B) {
   }
 
   // ---------- 右侧面板 ----------
-  function sidePanel() {
+  // 两个视图：本场（当前题所在场次的全部题，按题序）/ 本题单（当前题单，超过 60 题时只画一窗 60 题，可翻页）。
+  // 题单本身就是一场时两个视图相同，不显示切换，保持原样。选中的视图记在 sessionStorage。
+  var VIEW_KEY = 'q1-side-view', WIN = 60, STEP = 30, winStart = null, winCur = null;
+  function getView() { try { return sessionStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'paper'; } catch (e) { return 'paper'; } }
+  function setView(v) { try { sessionStorage.setItem(VIEW_KEY, v); } catch (e) { /* 存不了就只在本页生效 */ } }
+  var view = getView();
+  function kpis(keys) {
     var done = 0, ok = 0;
-    list.forEach(function (k) { if (C.status(S, k) !== 'todo') done++; if (C.lastCorrect(S, k)) ok++; });
-    if (info.paper) {
-      var rate = done ? Math.round(ok * 100 / done) : 0;
-      side.innerHTML = '<div class="ap"><h3>作答情况</h3>'
-        + '<div class="ap-kpis"><div><b>' + done + '</b><span>已做</span></div><div class="ok"><b>' + ok + '</b><span>正确</span></div><div><b>' + (done ? rate + '%' : '—') + '</b><span>正确率</span></div></div>'
-        + '<div class="ap-grid">' + list.map(function (k, i) {
-          var st = C.status(S, k);
-          return '<a href="' + urlFor(k) + '" data-k="' + k + '" class="cell st-' + st + (k === cur ? ' cur' : '') + '" title="第 ' + (i + 1) + ' 题：' + C.LABEL[st] + '">' + (i + 1) + '</a>';
-        }).join('') + '</div>'
-        + '<ul class="ap-legend"><li><i class="cell cur"></i>当前</li><li><i class="cell st-mastered"></i>答对</li><li><i class="cell st-wrong"></i>答错</li>'
-        + '<li><i class="cell st-lucky"></i>答对没把握</li><li><i class="cell st-skip">?</i>不会</li><li><i class="cell st-todo"></i>没做</li></ul></div>';
-      side.querySelectorAll('.ap-grid a').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); go(a.getAttribute('data-k')); }; });
+    keys.forEach(function (k) { if (C.status(S, k) !== 'todo') done++; if (C.lastCorrect(S, k)) ok++; });
+    return { done: done, ok: ok };
+  }
+  function kpiHtml(n) {
+    var rate = n.done ? Math.round(n.ok * 100 / n.done) : 0;
+    return '<div class="ap-kpis"><div><b>' + n.done + '</b><span>已做</span></div><div class="ok"><b>' + n.ok + '</b><span>正确</span></div><div><b>' + (n.done ? rate + '%' : '—') + '</b><span>正确率</span></div></div>';
+  }
+  // 一个格子：num 是格子上的数字；不在当前题单里的题点了会换成那一场的题单
+  function cellHtml(k, num, sid) {
+    var st = C.status(S, k), inList = list.indexOf(k) >= 0;
+    var href = inList ? urlFor(k) : 'quiz.html?list=' + encodeURIComponent('paper:' + sid) + '&at=' + k;
+    return '<a href="' + href + '" data-k="' + k + '"' + (inList ? '' : ' data-out="1"') + ' class="cell st-' + st + (k === cur ? ' cur' : '') + '" title="第 ' + num + ' 题：' + C.LABEL[st] + (inList ? '' : '（会切换到这一场的题单）') + '">' + num + '</a>';
+  }
+  var LEGEND = '<ul class="ap-legend"><li><i class="cell cur"></i>当前</li><li><i class="cell st-mastered"></i>答对</li><li><i class="cell st-wrong"></i>答错</li>'
+    + '<li><i class="cell st-lucky"></i>答对没把握</li><li><i class="cell st-review"></i>复习中</li><li><i class="cell st-skip">?</i>不会</li><li><i class="cell st-todo"></i>没做</li></ul>';
+  function sidePanel() {
+    var q = byKey[cur];
+    var paperId = info.paper || (q && q.p), paper = paperId && bySid[paperId];
+    var html;
+    if (info.paper || !paper) {
+      // 题单就是一场（或者找不到当前题的场次）：和改动前一样
+      html = '<div class="ap"><h3>作答情况</h3>' + kpiHtml(kpis(list))
+        + '<div class="ap-grid">' + list.map(function (k, i) { return cellHtml(k, i + 1, info.paper); }).join('') + '</div>' + LEGEND + '</div>';
     } else {
-      var pct = list.length ? Math.round(done * 100 / list.length) : 0;
-      side.innerHTML = '<div class="ap"><h3>本题单</h3><div class="qz-progress"><div class="bar"><i style="width:' + pct + '%"></i></div><span>' + pct + '%</span></div>'
-        + '<p>已做 <b>' + done + '</b> / 共 ' + list.length + '，答对 <b>' + ok + '</b></p></div>';
+      var tabs = '<div class="ap-tabs" role="tablist">'
+        + '<button type="button" role="tab" data-v="paper" aria-selected="' + (view === 'paper') + '">本场</button>'
+        + '<button type="button" role="tab" data-v="list" aria-selected="' + (view === 'list') + '">本题单</button></div>';
+      if (view === 'paper') {
+        html = '<div class="ap">' + tabs + '<h3>' + md(paper.d) + ' · 共 ' + paper.keys.length + ' 题</h3>' + kpiHtml(kpis(paper.keys))
+          + '<div class="ap-grid">' + paper.keys.map(function (k) { return cellHtml(k, byKey[k].i, paperId); }).join('') + '</div>' + LEGEND + '</div>';
+      } else {
+        var n = kpis(list), pct = list.length ? Math.round(n.done * 100 / list.length) : 0;
+        var pos = list.indexOf(cur), start = 0, end = list.length;
+        if (list.length > WIN) {
+          // 换了题、而新题不在窗口里，就以当前题为中心重新取窗口；翻页时不跟着当前题跑
+          if (winStart === null || (cur !== winCur && (pos < winStart || pos >= winStart + WIN))) winStart = pos - STEP;
+          winCur = cur;
+          winStart = Math.max(0, Math.min(winStart, list.length - WIN));
+          start = winStart; end = start + WIN;
+        }
+        html = '<div class="ap">' + tabs + '<h3>本题单 · 共 ' + list.length + ' 题</h3>'
+          + '<div class="qz-progress"><div class="bar"><i style="width:' + pct + '%"></i></div><span>' + pct + '%</span></div>' + kpiHtml(n)
+          + (list.length > WIN ? '<button type="button" class="ap-page" data-d="-1"' + (start > 0 ? '' : ' disabled') + '>更早的 30 题</button>' : '')
+          + '<div class="ap-grid">' + list.slice(start, end).map(function (k, j) { return cellHtml(k, start + j + 1, byKey[k] && byKey[k].p); }).join('') + '</div>'
+          + (list.length > WIN ? '<button type="button" class="ap-page" data-d="1"' + (end < list.length ? '' : ' disabled') + '>后面的 30 题</button>'
+            + '<p class="ap-range">第 ' + (start + 1) + '–' + end + ' 题</p>' : '')
+          + LEGEND + '</div>';
+      }
     }
+    side.innerHTML = html;
+    side.querySelectorAll('.ap-grid a').forEach(function (a) {
+      a.onclick = function (e) {
+        if (a.getAttribute('data-out')) return; // 不在当前题单里：按链接换成那一场的题单
+        e.preventDefault(); go(a.getAttribute('data-k'));
+      };
+    });
+    side.querySelectorAll('.ap-tabs button').forEach(function (b) {
+      b.onclick = function () { view = b.getAttribute('data-v'); setView(view); winStart = null; sidePanel(); };
+    });
+    side.querySelectorAll('.ap-page').forEach(function (b) {
+      b.onclick = function () { winStart += STEP * +b.getAttribute('data-d'); sidePanel(); };
+    });
   }
 
   // ---------- 一道题 ----------
@@ -140,7 +191,9 @@ window.QBank.ready.then(function (B) {
     picked = []; conf = 'sure'; answered = null;
     var l = St.last(S, cur), st = C.status(S, cur);
     var flags = (d.d ? '<span class="flag flag-dispute">有争议</span>' : '') + (d.md ? '<span class="flag flag-medium">中等把握</span>' : '');
-    var lastChip = l ? '<span class="my-status st-' + st + '">上次 ' + St.ago(l.t) + '：' + (l.p || '没选') + ' · ' + C.LABEL[st] + '</span>' : '';
+    // 答题前只说状态和经过，不显示上次选的字母（重做时那等于提示）
+    var chipText = l ? C.statusText(S, cur, St.ago(l.t)) : '';
+    var lastChip = chipText ? '<span class="my-status st-' + st + '">' + esc(chipText) + '</span>' : '';
     var h = '<article class="qz-card' + (d.d ? ' is-dispute' : '') + '">'
       + '<div class="qz-meta"><span>' + md(q.d) + ' 第 ' + q.i + ' 题</span><span class="q-type">' + (q.m ? '多选' : '单选') + ' · ' + q.sc + ' 分</span>' + flags + lastChip + '</div>'
       + '<div class="qz-stem">' + d.st + '</div>'
