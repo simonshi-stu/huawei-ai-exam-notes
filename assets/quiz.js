@@ -220,6 +220,7 @@ window.QBank.ready.then(function (B) {
     var expand = r !== 'ok';
     $('after').innerHTML = '<div class="qz-result ' + m[1] + (reduceMotion ? '' : ' pop') + '"><b>' + m[0] + extra + '</b>' + mastered + '</div>'
       + (d.o ? '<p class="qz-point"><span class="lbl">考点</span>' + d.o + '</p>' : '')
+      + (d.s ? '<section class="qz-solution"><h3>解题过程</h3><div class="md">' + d.s + '</div></section>' : '')
       + '<div class="kp-cards"><span class="kp-label">这道题考的知识点</span>' + cards.map(function (id) {
         var c = I.cards[id];
         return '<a class="kp-card" href="cards/' + id + '.html#exam-qs"><b>' + esc(c.t) + '</b><small>' + esc(c.cat) + ' · 考过 ' + c.n + ' 次 · 点开看讲解</small></a>';
