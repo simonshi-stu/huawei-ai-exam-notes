@@ -105,7 +105,7 @@
     }
     var full = {};
     bank.questions.forEach(function (q) {
-      full[q.key] = { st: q.stem, op: q.options, v: q.verdicts, a: q.answer, o: q.oneLine, s: q.solution || '', d: q.dispute, md: q.medium ? 1 : 0 };
+      full[q.key] = { st: q.stem, op: q.options, v: q.verdicts, a: q.answer, o: q.oneLine, s: q.solution || '', e: q.explain || '', d: q.dispute, md: q.medium ? 1 : 0 };
     });
     return full;
   }

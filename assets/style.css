@@ -513,7 +513,7 @@ a.cell:hover { text-decoration: none; filter: brightness(.96); }
 .import-once { margin: 8px 0 14px; }
 
 @media (max-width: 1000px) {
-  .qz-layout { grid-template-columns: 1fr; }
+  .qz-layout { grid-template-columns: minmax(0, 1fr); }
   .qz-side { position: static; order: -1; }
   .qrow { grid-template-columns: 26px 110px minmax(0, 1fr) 150px; }
   .qrow .qr-type, .qrow .qr-cat, .qrow .qr-hot, .qrow .qr-last { display: none; }
